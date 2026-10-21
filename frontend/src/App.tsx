@@ -15,6 +15,7 @@ export default function App() {
           <Route element={<RequireAuth />}>
             <Route path="/home" element={<HomePage />} />
           </Route>
+          <Route path="*" element={<Navigate to="/home" replace />} />
         </Routes>
       </AuthProvider>
     </BrowserRouter>
