@@ -1,0 +1,157 @@
+package com.roommate.backend.household;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+
+import com.roommate.backend.common.ActorContext;
+import com.roommate.backend.common.ApiException;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+@SpringBootTest
+@Transactional
+class HouseholdServiceTests {
+    @Autowired
+    private HouseholdService service;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @MockitoSpyBean
+    private HouseholdRepository households;
+
+    @Test
+    void createsHouseholdAndActiveOwner() {
+        UUID userId = createUser(true);
+
+        HouseholdView household = service.createHousehold(
+                new ActorContext(userId), "  Our apartment  ", "America/New_York");
+
+        assertNotNull(household.id());
+        assertNotNull(household.createdAt());
+        assertEquals("Our apartment", household.name());
+        assertEquals("America/New_York", household.timeZone());
+        assertEquals(1, jdbc.queryForObject("""
+                SELECT count(*) FROM app_household
+                WHERE id = ? AND name = ? AND time_zone = ?
+                """, Integer.class, household.id(), household.name(), household.timeZone()));
+        assertEquals(1, jdbc.queryForObject("""
+                SELECT count(*) FROM household_member
+                WHERE user_id = ? AND household_id = ? AND user_role = 'owner'
+                    AND left_at IS NULL AND joined_at IS NOT NULL
+                """, Integer.class, userId, household.id()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 80})
+    void acceptsNameLengthBoundaries(int length) {
+        HouseholdView household = service.createHousehold(
+                new ActorContext(createUser(true)), "x".repeat(length), "Etc/UTC");
+
+        assertEquals(length, household.name().length());
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {" ", "\t\n", "\u2003"})
+    void rejectsMissingOrBlankNames(String name) {
+        ApiException error = assertThrows(ApiException.class, () -> service.createHousehold(
+                new ActorContext(createUser(true)), name, "Etc/UTC"));
+
+        assertEquals(HttpStatus.UNPROCESSABLE_CONTENT, error.getStatus());
+    }
+
+    @Test
+    void rejectsNamesLongerThan80Characters() {
+        ApiException error = assertThrows(ApiException.class, () -> service.createHousehold(
+                new ActorContext(createUser(true)), "x".repeat(81), "Etc/UTC"));
+
+        assertEquals(HttpStatus.UNPROCESSABLE_CONTENT, error.getStatus());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"America/New_York", "Europe/London", "Asia/Kathmandu", "UTC"})
+    void acceptsIanaZones(String timeZone) {
+        HouseholdView household = service.createHousehold(
+                new ActorContext(createUser(true)), "Home", timeZone);
+
+        assertEquals(timeZone, household.timeZone());
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"Invalid/Zone", "+05:00", "GMT+02:00", " America/New_York "})
+    void rejectsInvalidZonesAndOffsetOnlyZones(String timeZone) {
+        ApiException error = assertThrows(ApiException.class, () -> service.createHousehold(
+                new ActorContext(createUser(true)), "Home", timeZone));
+
+        assertEquals(HttpStatus.UNPROCESSABLE_CONTENT, error.getStatus());
+    }
+
+    @Test
+    void rejectsUnverifiedUsers() {
+        UUID userId = createUser(false);
+        ApiException error = assertThrows(ApiException.class, () -> service.createHousehold(
+                new ActorContext(userId), "Home", "Etc/UTC"));
+
+        assertEquals(HttpStatus.FORBIDDEN, error.getStatus());
+        assertEquals("EmailNotVerified", error.getCode());
+        assertEquals(0, jdbc.queryForObject(
+                "SELECT count(*) FROM household_member WHERE user_id = ?", Integer.class, userId));
+    }
+
+    @Test
+    void rejectsMissingOrUnknownActors() {
+        for (ActorContext actor : new ActorContext[] {
+                null, new ActorContext(null), new ActorContext(UUID.randomUUID())}) {
+            ApiException error = assertThrows(ApiException.class,
+                    () -> service.createHousehold(actor, "Home", "Etc/UTC"));
+            assertEquals(HttpStatus.UNAUTHORIZED, error.getStatus());
+        }
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void rollsBackHouseholdWhenOwnerMembershipFails() {
+        UUID userId = createUser(true);
+        String name = "Rollback " + UUID.randomUUID();
+        doAnswer(invocation -> {
+            UUID householdId = invocation.getArgument(0);
+            assertEquals(1, jdbc.queryForObject(
+                    "SELECT count(*) FROM app_household WHERE id = ?", Integer.class, householdId));
+            throw new DataIntegrityViolationException("Simulated membership failure");
+        }).when(households).addOwner(any(), any());
+
+        try {
+            assertThrows(DataIntegrityViolationException.class,
+                    () -> service.createHousehold(new ActorContext(userId), name, "Etc/UTC"));
+
+            assertEquals(0, jdbc.queryForObject(
+                    "SELECT count(*) FROM app_household WHERE name = ?", Integer.class, name));
+        } finally {
+            jdbc.update("DELETE FROM app_household WHERE name = ?", name);
+            jdbc.update("DELETE FROM app_user WHERE id = ?", userId);
+        }
+    }
+
+    private UUID createUser(boolean verified) {
+        String suffix = UUID.randomUUID().toString();
+        return jdbc.queryForObject("""
+                INSERT INTO app_user (username, email, password_hash, verified_at)
+                VALUES (?, ?, 'test-hash', CASE WHEN ? THEN now() ELSE NULL END)
+                RETURNING id
+                """, UUID.class, "test-" + suffix, suffix + "@example.test", verified);
+    }
+}

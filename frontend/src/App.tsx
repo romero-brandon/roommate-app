@@ -5,6 +5,7 @@ import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import HomePage from "./pages/HomePage";
 import HouseholdCreationPage from "./pages/HouseholdCreationPage";
+import HouseholdHome from "./pages/HouseholdHome";
 
 export default function App() {
   return (
@@ -16,6 +17,7 @@ export default function App() {
           <Route element={<RequireAuth />}>
             <Route path="/home" element={<HomePage />} />
             <Route path="/household/create" element={<HouseholdCreationPage />} />
+            <Route path="/household/:householdId" element={<HouseholdHome />} />
           </Route>
           <Route path="*" element={<Navigate to="/home" replace />} />
         </Routes>

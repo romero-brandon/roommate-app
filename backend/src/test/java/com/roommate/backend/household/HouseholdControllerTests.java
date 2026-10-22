@@ -1,0 +1,134 @@
+package com.roommate.backend.household;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.context.WebApplicationContext;
+
+@SpringBootTest
+@Transactional
+class HouseholdControllerTests {
+    @Autowired
+    private WebApplicationContext context;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private PasswordEncoder encoder;
+
+    private MockMvc mvc;
+
+    @BeforeEach
+    void setUp() {
+        mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+    }
+
+    @Test
+    void createsHouseholdAndOwnerUsingTheLoginSession() throws Exception {
+        LoggedInUser user = login(true);
+        String name = "Our home " + UUID.randomUUID();
+
+        var response = mvc.perform(post("/api/v1/households")
+                        .session(user.session())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"  %s  ","timeZone":"America/New_York"}
+                                """.formatted(name)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.name").value(name))
+                .andExpect(jsonPath("$.data.timeZone").value("America/New_York"))
+                .andExpect(jsonPath("$.data.createdAt").isString())
+                .andExpect(jsonPath("$.requestId").isString());
+
+        UUID householdId = jdbc.queryForObject(
+                "SELECT id FROM app_household WHERE name = ?", UUID.class, name);
+        response.andExpect(jsonPath("$.data.id").value(householdId.toString()));
+        assertEquals(1, jdbc.queryForObject("""
+                SELECT count(*) FROM household_member
+                WHERE user_id = ? AND household_id = ? AND user_role = 'owner' AND left_at IS NULL
+                """, Integer.class, user.id(), householdId));
+    }
+
+    @Test
+    void rejectsRequestsWithoutALoginSession() throws Exception {
+        mvc.perform(post("/api/v1/households")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Home","timeZone":"Etc/UTC"}
+                                """))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("Unauthenticated"));
+    }
+
+    @Test
+    void rejectsUsersWhoseEmailIsNotVerified() throws Exception {
+        LoggedInUser user = login(false);
+
+        mvc.perform(post("/api/v1/households")
+                        .session(user.session())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Home","timeZone":"Etc/UTC"}
+                                """))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("EmailNotVerified"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "{\"name\":\"\",\"timeZone\":\"Etc/UTC\"}",
+            "{\"name\":\"Home\",\"timeZone\":\"+05:00\"}",
+            "{\"name\":\"Home\"}",
+            "{\"timeZone\":\"Etc/UTC\"}"
+    })
+    void returnsValidationErrorsForInvalidInput(String body) throws Exception {
+        mvc.perform(post("/api/v1/households")
+                        .session(login(true).session())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.error.code").value("ValidationError"))
+                .andExpect(jsonPath("$.error.message").isString());
+    }
+
+    private LoggedInUser login(boolean verified) throws Exception {
+        String suffix = UUID.randomUUID().toString();
+        String email = suffix + "@example.test";
+        String password = "household-test-password";
+        UUID userId = jdbc.queryForObject("""
+                INSERT INTO app_user (username, email, password_hash, verified_at)
+                VALUES (?, ?, ?, CASE WHEN ? THEN now() ELSE NULL END)
+                RETURNING id
+                """, UUID.class, "http-" + suffix, email, encoder.encode(password), verified);
+
+        MvcResult result = mvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"%s","password":"%s"}
+                                """.formatted(email, password)))
+                .andExpect(status().isOk())
+                .andReturn();
+        return new LoggedInUser(userId, (MockHttpSession) result.getRequest().getSession(false));
+    }
+
+    private record LoggedInUser(UUID id, MockHttpSession session) {}
+}
