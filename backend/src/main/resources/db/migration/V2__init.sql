@@ -7,8 +7,9 @@ CREATE TABLE app_household (
 
 CREATE TABLE app_chore (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    name VARCHAR(100) NOT NULL,
-    description TEXT,
+    name VARCHAR(60) NOT NULL CHECK (char_length(name) >= 2),
+    description VARCHAR(500),
+    recurrence_rule TEXT, -- NULL means the chore produces a single occurrence.
     household_id UUID NOT NULL REFERENCES app_household(id) ON DELETE CASCADE,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now()
 );
@@ -17,6 +18,11 @@ CREATE TABLE household_member (
     user_id UUID NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,
     household_id UUID NOT NULL REFERENCES app_household(id) ON DELETE CASCADE,
     joined_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+    left_at TIMESTAMP WITH TIME ZONE, -- Set when a member leaves; keep the row for history.
     user_role VARCHAR(20) NOT NULL DEFAULT 'member',
     PRIMARY KEY (user_id, household_id)
 );
+
+CREATE UNIQUE INDEX household_one_active_owner_idx
+    ON household_member (household_id)
+    WHERE lower(user_role) = 'owner' AND left_at IS NULL;
