@@ -1,24 +1,23 @@
-import { useEffect, useState } from 'react'
-import { request } from './api'
-
-type Health = { status: string; users: number }
+import { BrowserRouter, Routes, Route, Navigate } from "react-router";
+import { AuthProvider } from "./auth";
+import RequireAuth from "./RequireAuth";
+import LoginPage from "./pages/LoginPage";
+import RegisterPage from "./pages/RegisterPage";
+import HomePage from "./pages/HomePage";
 
 export default function App() {
-  const [health, setHealth] = useState<Health | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    request<Health>('/health')
-      .then(setHealth)
-      .catch(e => setError(e.message))
-  }, [])
-
   return (
-    <main style={{ padding: 24, fontFamily: 'sans-serif' }}>
-      <h1>Roommate App</h1>
-      {error && <p style={{ color: 'red' }}>Backend error: {error}</p>}
-      {health && <p>Backend: {health.status}. Users in DB: {health.users}</p>}
-      {!health && !error && <p>Loading…</p>}
-    </main>
+    <BrowserRouter>
+      <AuthProvider>
+        <Routes>
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route element={<RequireAuth />}>
+            <Route path="/home" element={<HomePage />} />
+          </Route>
+          <Route path="*" element={<Navigate to="/home" replace />} />
+        </Routes>
+      </AuthProvider>
+    </BrowserRouter>
   )
 }
