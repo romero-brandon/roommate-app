@@ -1,8 +1,19 @@
+import { useNavigate } from "react-router";
+import { useAuth } from "../auth";
+
 export default function HomePage() {
+    const { user, logout } = useAuth();
+    const navigate = useNavigate();
+
+    async function handleLogout() {
+        await logout();
+        navigate('/login', { replace: true });
+    }
     return (
-        <div>
-        <h1>Home Page</h1>
-        <p>Welcome to the home page!</p>
-        </div>
+        <main style={{ padding: 24, fontFamily: 'sans-serif' }}>
+            <h1>Home</h1>
+            <p>Logged in as {user?.username}</p>
+            <button onClick={handleLogout}>Log out</button>
+        </main>
     )
 }
