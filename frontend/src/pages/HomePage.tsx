@@ -13,7 +13,13 @@ export default function HomePage() {
         <main style={{ padding: 24, fontFamily: 'sans-serif' }}>
             <h1>Home</h1>
             <p>Logged in as {user?.username}</p>
-            <button onClick={handleLogout}>Log out</button>
+            <button type="button" onClick={() => navigate('/household/create')}>
+                Create household
+            </button>
+            
+            <button onClick={handleLogout}>
+                Log out
+            </button>
         </main>
     )
 }
