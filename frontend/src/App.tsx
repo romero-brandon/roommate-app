@@ -6,7 +6,8 @@ import RegisterPage from "./pages/RegisterPage";
 import HomePage from "./pages/HomePage";
 import HouseholdCreationPage from "./pages/HouseholdCreationPage";
 import HouseholdHome from "./pages/HouseholdHome";
-import ChoreCreation from "./pages/ChoreCreation"; // Import the ChoreCreation page
+import ChoreCreation from "./pages/ChoreCreation"; 
+import ChoreList from "./pages/ChoreList"; // 1. Import the new page
 
 export default function App() {
   return (
@@ -19,7 +20,8 @@ export default function App() {
             <Route path="/home" element={<HomePage />} />
             <Route path="/household/create" element={<HouseholdCreationPage />} />
             <Route path="/household/:householdId" element={<HouseholdHome />} />
-            <Route path="/chores/create" element={<ChoreCreation />} /> {/* Add this route */}
+            <Route path="/chores/create" element={<ChoreCreation />} />
+            <Route path="/chores" element={<ChoreList />} /> {/* 2. Add the route here */}
           </Route>
           <Route path="*" element={<Navigate to="/home" replace />} />
         </Routes>
