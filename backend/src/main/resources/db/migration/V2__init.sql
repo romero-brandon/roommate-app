@@ -26,3 +26,21 @@ CREATE TABLE household_member (
 CREATE UNIQUE INDEX household_one_active_owner_idx
     ON household_member (household_id)
     WHERE lower(user_role) = 'owner' AND left_at IS NULL;
+
+-- Add table for chore occurrences
+CREATE TABLE app_chore_occurrence (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    chore_id UUID NOT NULL REFERENCES app_chore(id) ON DELETE CASCADE,
+    due_date TIMESTAMP WITH TIME ZONE, 
+    assignee_id UUID REFERENCES app_user(id) ON DELETE SET NULL, -- Changed reference here
+    completed_at TIMESTAMP WITH TIME ZONE, 
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now()
+);
+
+-- Index for quickly finding occurrences by chore
+CREATE INDEX idx_chore_occurrence_chore_id
+    ON app_chore_occurrence (chore_id);
+
+-- Index for finding occurrences by assignee
+CREATE INDEX idx_chore_occurrence_assignee_id
+    ON app_chore_occurrence (assignee_id);
