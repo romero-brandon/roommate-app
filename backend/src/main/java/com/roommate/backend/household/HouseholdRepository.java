@@ -5,6 +5,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -104,6 +105,45 @@ public class HouseholdRepository {
             UPDATE app_inviation SET revoked_at = now()
             WHERE id = ? AND household_id = ? AND revoked_at IS NULL
             """, householdId, invitationId);
+    }
+
+    public List<HouseholdSummary> listForUser(UUID userId) {
+        List<Map<String, Object>> rows = jdbc.queryForList("""
+            SELECT h.id, h.name, h.time_zone, hm.user_role
+            FROM app_household h
+            JOIN household_member hm ON hm.household_id = h.id
+            WHERE hm.user_id = ? AND hm.left_at IS NULL
+            ORDER BY h.created_at DESC
+            """, userId);
+
+        List<HouseholdSummary> result = new ArrayList<>();
+        for (Map<String, Object> row : rows) {
+            result.add(toSummary(row));
+        }
+        return result;
+    }
+
+    public HouseholdSummary findForUser(UUID householdId, UUID userId) { 
+        List<Map<String, Object>> rows = jdbc.queryForList("""
+            SELECT h.id, h.name, h.time_zone, hm.user_role
+            FROM app_household h 
+            JOIN household_member hm ON hm.household_id = h.id
+            WHERE h.id = ? AND hm.user_id = ? AND hm.left_at IS NULL
+            """, householdId, userId);
+
+        if (rows.isEmpty()) {
+            return null;
+        }
+        return toSummary(rows.get(0));
+    }
+
+    private HouseholdSummary toSummary(Map<String, Object> row) {
+        return new HouseholdSummary(
+            (UUID)row.get("id"),
+            (String)row.get("name"),
+            (String)row.get("time_zone"),
+            (String)row.get("user_role")
+        );
     }
 
 }
