@@ -66,7 +66,7 @@ public class HouseholdRepository {
         jdbc.update("""
             INSERT INTO household_member (user_id, household_id, user_role)
             VALUES (?, ?, 'member')
-            """, householdId, userId);
+            """, userId, householdId);
     }
 
     public void reactivateMember(UUID householdId, UUID userId) { 
@@ -102,9 +102,9 @@ public class HouseholdRepository {
 
     public int revokeInvitation(UUID householdId, UUID invitationId) {
         return jdbc.update("""
-            UPDATE app_inviation SET revoked_at = now()
+            UPDATE app_invitation SET revoked_at = now()
             WHERE id = ? AND household_id = ? AND revoked_at IS NULL
-            """, householdId, invitationId);
+            """, invitationId, householdId);
     }
 
     public List<HouseholdSummary> listForUser(UUID userId) {

@@ -4,8 +4,8 @@ CREATE TABLE app_invitation (
     code_hash VARCHAR(64) NOT NULL UNIQUE, 
     created_by UUID REFERENCES app_user(id) ON DELETE SET NULL,
     expires_at TIMESTAMP WITH TIME ZONE NOT NULL, 
-    revoked_at TIMESTAMP WITH TIME ZONE NOT NULL,
+    revoked_at TIMESTAMP WITH TIME ZONE,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now()
 );
 
-CREATE INDEX idx_inivitation_household_id ON app_invitation (household_id);
+CREATE INDEX idx_invitation_household_id ON app_invitation (household_id);
