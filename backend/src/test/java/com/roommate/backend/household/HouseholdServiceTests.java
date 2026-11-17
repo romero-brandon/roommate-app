@@ -27,6 +27,9 @@ class HouseholdServiceTests {
     private HouseholdService service;
 
     @Autowired
+    private CurrentHouseholdService currentHousehold;
+
+    @Autowired
     private JdbcTemplate jdbc;
 
     @MockitoSpyBean
@@ -142,6 +145,24 @@ class HouseholdServiceTests {
                     "SELECT count(*) FROM app_household WHERE name = ?", Integer.class, name));
         } finally {
             jdbc.update("DELETE FROM app_household WHERE name = ?", name);
+            jdbc.update("DELETE FROM app_user WHERE id = ?", userId);
+        }
+    }
+
+    @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    void rollsBackChoreWhenItsOccurrenceCannotBeSaved() {
+        UUID userId = createUser(true);
+        HouseholdView household = service.createHousehold(new ActorContext(userId), "Test home", "Etc/UTC");
+
+        try {
+            CreateChoreRequest request = new CreateChoreRequest("Take out trash", null, null, UUID.randomUUID());
+            assertThrows(DataIntegrityViolationException.class, () -> currentHousehold.createChore(userId, request));
+
+            assertEquals(0, jdbc.queryForObject(
+                    "SELECT count(*) FROM app_chore WHERE household_id = ?", Integer.class, household.id()));
+        } finally {
+            jdbc.update("DELETE FROM app_household WHERE id = ?", household.id());
             jdbc.update("DELETE FROM app_user WHERE id = ?", userId);
         }
     }

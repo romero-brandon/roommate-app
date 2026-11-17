@@ -2,7 +2,9 @@ package com.roommate.backend.household;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -80,6 +82,50 @@ class HouseholdControllerTests {
     }
 
     @Test
+    void listsMembersAndManagesChoresInTheMostRecentlyCreatedActiveHousehold() throws Exception {
+        LoggedInUser user = login(true);
+        UUID olderHousehold = addHouseholdMembership(user.id(), "2025-01-01T00:00:00Z", false);
+        UUID currentHousehold = addHouseholdMembership(user.id(), "2025-02-01T00:00:00Z", false);
+        addHouseholdMembership(user.id(), "2025-03-01T00:00:00Z", true);
+        jdbc.update("INSERT INTO app_chore (name, household_id) VALUES ('Older chore', ?)", olderHousehold);
+
+        mvc.perform(get("/api/v1/households/current/members").session(user.session()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].userId").value(user.id().toString()));
+
+        var created = mvc.perform(post("/api/v1/households/current/chores")
+                        .session(user.session())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Take out trash","description":"Use the blue bin",
+                                 "dueDate":"2025-04-01T12:00:00","assigneeId":"%s"}
+                                """.formatted(user.id())))
+                .andExpect(status().isCreated());
+        UUID choreId = jdbc.queryForObject("""
+                SELECT id FROM app_chore WHERE household_id = ? AND name = 'Take out trash'
+                """, UUID.class, currentHousehold);
+        created.andExpect(jsonPath("$.data").value(choreId.toString()));
+
+        mvc.perform(get("/api/v1/households/current/chores").session(user.session()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].id").value(choreId.toString()))
+                .andExpect(jsonPath("$.data[0].dueDate").isString())
+                .andExpect(jsonPath("$.data[0].assigneeName").isString())
+                .andExpect(jsonPath("$.data[0].completedAt").doesNotExist());
+
+        mvc.perform(put("/api/v1/households/current/chores/{choreId}/complete", choreId)
+                        .session(user.session()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").value("Success"));
+
+        mvc.perform(get("/api/v1/households/current/chores").session(user.session()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].completedAt").isString());
+    }
+
+    @Test
     void rejectsUsersWhoseEmailIsNotVerified() throws Exception {
         LoggedInUser user = login(false);
 
@@ -108,6 +154,19 @@ class HouseholdControllerTests {
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.error.code").value("ValidationError"))
                 .andExpect(jsonPath("$.error.message").isString());
+    }
+
+    private UUID addHouseholdMembership(UUID userId, String createdAt, boolean left) {
+        UUID householdId = jdbc.queryForObject("""
+                INSERT INTO app_household (name, time_zone, created_at)
+                VALUES ('Test home', 'Etc/UTC', ?::timestamptz)
+                RETURNING id
+                """, UUID.class, createdAt);
+        jdbc.update("""
+                INSERT INTO household_member (user_id, household_id, left_at)
+                VALUES (?, ?, CASE WHEN ? THEN now() ELSE NULL END)
+                """, userId, householdId, left);
+        return householdId;
     }
 
     private LoggedInUser login(boolean verified) throws Exception {

@@ -89,7 +89,7 @@ const ChoreList: React.FC = () => {
   const handleResolve = async (choreId: string) => {
     try {
       await request(`/households/current/chores/${choreId}/complete`, { method: "PUT" });
-      fetchChores(); // Instantly refresh the list to hide the resolved chore
+      fetchChores(); // Instantly refresh the list to hide the resolved chore 
     } catch (error) {
       console.error("Error resolving chore:", error);
     }
