@@ -16,7 +16,9 @@ export default function HomePage() {
             <button type="button" onClick={() => navigate('/household/create')}>
                 Create household
             </button>
-            
+            <button type="button" onClick={() => navigate('/household/join')}>
+                Join household
+            </button>
             <button onClick={handleLogout}>
                 Log out
             </button>
