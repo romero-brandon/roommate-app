@@ -8,15 +8,128 @@ import java.time.ZoneId;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.HexFormat;
+import java.util.UUID;
 
 @Service
 public class HouseholdService {
     private final UserRepository users;
     private final HouseholdRepository households;
+    private static final Duration INVITE_LIFETIME = Duration.ofDays(7);
+    private final SecureRandom random = new SecureRandom();
 
     public HouseholdService(UserRepository users, HouseholdRepository households) {
         this.users = users;
         this.households = households;
+    }
+
+    @Transactional
+    public InvitationView createInvitation(ActorContext actor, UUID householdId) {
+        if (users.findById(actor.userId()).isEmpty()) {
+            throw unauthenticated();
+        }
+
+        if (actor == null || actor.userId() == null) {
+            throw unauthenticated();
+        }
+        requireOwner(householdId, actor.userId());
+
+        String code = generateCode();
+        String codeHash = hashInviteCode(code);
+        Instant expiresAt = Instant.now().plus(INVITE_LIFETIME);
+
+        UUID invitationId = households.createInvitation(
+                householdId, actor.userId(), codeHash, expiresAt);
+
+        // The plain code is only returned here. Only the hash is stored.
+        return new InvitationView(invitationId, code, expiresAt);
+    }
+
+    @Transactional
+    public HouseholdSummary joinHousehold(ActorContext actor, String code) {
+        if (actor == null || actor.userId() == null) {
+            throw unauthenticated();
+        }
+        if (code == null || code.isBlank()) {
+            throw invalid("Invite code is required");
+        }
+
+        HouseholdRepository.InvitationLookup invite =
+                households.findInvitationByHash(hashInviteCode(code.strip()));
+
+        if (invite == null) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "InvitationNotFound",
+                    "That invite code is not valid");
+        }
+        if (invite.revoked() || invite.expired()) {
+            throw new ApiException(HttpStatus.GONE, "InvitationExpired",
+                    "That invite code has expired or been revoked");
+        }
+
+        UUID householdId = invite.householdId();
+        UUID userId = actor.userId();
+
+        if (households.findActiveRole(householdId, userId) != null) {
+            throw new ApiException(HttpStatus.CONFLICT, "AlreadyMember",
+                    "You are already in this household");
+        }
+
+        if (households.hasMembershipRow(householdId, userId)) {
+            households.reactivateMember(householdId, userId);
+        } else {
+            households.addMember(householdId, userId);
+        }
+
+        return households.findForUser(householdId, userId);
+    }
+
+    @Transactional
+    public void revokeInvitation(ActorContext actor, UUID householdId, UUID invitationId) {
+        if (actor == null || actor.userId() == null) {
+            throw unauthenticated();
+        }
+        requireOwner(householdId, actor.userId());
+
+        int updated = households.revokeInvitation(householdId, invitationId);
+        if (updated == 0) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "InvitationNotFound",
+                    "No active invitation found");
+        }
+    }
+
+    private void requireOwner(UUID householdId, UUID userId) {
+        String role = households.findActiveRole(householdId, userId);
+        if (role == null) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "HouseholdNotFound",
+                    "Household not found");
+        }
+        if (!role.equals("owner")) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "NotOwner",
+                    "Only the household owner can do this");
+        }
+    }
+
+    private String generateCode() {
+        byte[] bytes = new byte[16];
+        random.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    private String hashInviteCode(String code) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest(code.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hash); // 64 chars, fits VARCHAR(64)
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 not available", e);
+        }
     }
 
     @Transactional
@@ -42,6 +155,19 @@ public class HouseholdService {
 
         HouseholdView household = households.create(householdName, timeZone);
         households.addOwner(household.id(), user.getId());
+        return household;
+    }
+
+    public HouseholdSummary getHousehold(ActorContext actor, UUID householdId) {
+        if (actor == null || actor.userId() == null) {
+            throw unauthenticated();
+        }
+
+        HouseholdSummary household = households.findForUser(householdId, actor.userId());
+        if (household == null) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "HouseholdNotFound",
+                    "Household not found");
+        }
         return household;
     }
 

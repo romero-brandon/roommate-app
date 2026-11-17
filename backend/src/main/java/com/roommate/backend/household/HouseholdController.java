@@ -10,6 +10,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.GetMapping;
 
 @RestController
 @RequestMapping("/api/v1/households")
@@ -27,5 +30,38 @@ public class HouseholdController {
             @RequestBody CreateHouseholdRequest request) {
         return ApiResponse.of(households.createHousehold(
                 new ActorContext(userId), request.name(), request.timeZone()));
+    }
+    
+    @GetMapping("/{householdId}")
+    public ApiResponse<HouseholdSummary> getHousehold(
+            @AuthenticationPrincipal UUID userId,
+            @PathVariable UUID householdId) {
+        return ApiResponse.of(households.getHousehold(new ActorContext(userId), householdId));
+    }
+
+    @PostMapping("/{householdId}/invitations")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ApiResponse<InvitationView> createInvitation(
+            @AuthenticationPrincipal UUID userId,
+            @PathVariable UUID householdId) {
+        return ApiResponse.of(households.createInvitation(
+                new ActorContext(userId), householdId));
+    }
+
+    @DeleteMapping("/{householdId}/invitations/{invitationId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void revokeInvitation(
+            @AuthenticationPrincipal UUID userId,
+            @PathVariable UUID householdId,
+            @PathVariable UUID invitationId) {
+        households.revokeInvitation(new ActorContext(userId), householdId, invitationId);
+    }
+
+    @PostMapping("/join")
+    public ApiResponse<HouseholdSummary> joinHousehold(
+            @AuthenticationPrincipal UUID userId,
+            @RequestBody JoinHouseholdRequest request) {
+        return ApiResponse.of(households.joinHousehold(
+                new ActorContext(userId), request.code()));
     }
 }
