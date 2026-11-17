@@ -89,6 +89,41 @@ Open http://localhost:5173. You should see **"Backend: ok. Users in DB: 0"**.
 
 To stop: Ctrl+C in both terminals, then `docker compose down`.
 
+## Backend tests and coverage
+
+Tests are in `backend/src/test/java`. JaCoCo records which backend Java code the
+tests execute and generates a coverage report. It does not write tests or prove
+that their assertions are correct.
+
+The current tests connect to the local PostgreSQL database. Start Docker Desktop
+and run `docker compose up -d` from the repository root first. Use a local
+development database because these tests insert and delete test data.
+
+Windows (PowerShell), from the repository root:
+
+```powershell
+cd backend
+.\mvnw.cmd clean verify
+```
+
+Mac/Linux, from the repository root:
+
+```bash
+cd backend
+./mvnw clean verify
+```
+
+After a successful run, open `backend/target/site/jacoco/index.html` in a browser.
+Click a package, then a class, then its source file to see coverage: green lines
+were executed, red lines were missed, and yellow lines have partial coverage.
+The report includes line and branch coverage; branches show whether alternative
+paths through conditions were exercised. XML and CSV reports are in the same
+folder for other tools to consume.
+
+`test` runs the tests and collects coverage data; `verify` also generates the
+report. No minimum coverage percentage is enforced. Generated files in `target/`
+are already ignored by Git.
+
 ## About file structure:
 Looks a lot scarier than it actually is, a lot of these files don't get changed heavily. 
 
@@ -109,4 +144,4 @@ So all the db stuff is in `db/migration/`
 - Want to name it `V<next number>__description.sql` (two underscores), and say in the group chat which number you're taking so we don't both make a V2.
 - Each file only has the new changes, not the whole database.
 
-For example, in V2 we would have the household table and in that file we want the SQL for the household table, and don't have to repeat what we already have in V1. If we want to change something we have in V1, just use alter table. 
+For example, in V2 we would have the household table and in that file we want the SQL for the household table, and don't have to repeat what we already have in V1. If we want to change something we have in V1, just use alter table.
