@@ -16,6 +16,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -156,6 +157,13 @@ public class HouseholdService {
         HouseholdView household = households.create(householdName, timeZone);
         households.addOwner(household.id(), user.getId());
         return household;
+    }
+
+    public List<HouseholdSummary> listHouseholds(ActorContext actor) {
+        if (actor == null || actor.userId() == null) {
+            throw unauthenticated();
+        }
+        return households.listForUser(actor.userId());
     }
 
     public HouseholdSummary getHousehold(ActorContext actor, UUID householdId) {

@@ -4,6 +4,7 @@ import RequireAuth from "./RequireAuth";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import HomePage from "./pages/HomePage";
+import HouseholdListPage from "./pages/HouseholdListPage";
 import HouseholdCreationPage from "./pages/HouseholdCreationPage";
 import HouseholdHome from "./pages/HouseholdHome";
 import ChoreCreation from "./pages/ChoreCreation"; 
@@ -19,6 +20,7 @@ export default function App() {
           <Route path="/register" element={<RegisterPage />} />
           <Route element={<RequireAuth />}>
             <Route path="/home" element={<HomePage />} />
+            <Route path="/households" element={<HouseholdListPage />} />
             <Route path="/household/create" element={<HouseholdCreationPage />} />
             <Route path="/household/:householdId" element={<HouseholdHome />} />
             <Route path="/chores/create" element={<ChoreCreation />} />

@@ -82,6 +82,51 @@ class HouseholdControllerTests {
     }
 
     @Test
+    void listsAllActiveHouseholdsWithTheUsersRoleAndExcludesOtherMemberships() throws Exception {
+        LoggedInUser user = login(true);
+        UUID owned = addHouseholdMembership(user.id(), "2025-01-01T00:00:00Z", false);
+        UUID administered = addHouseholdMembership(user.id(), "2025-02-01T00:00:00Z", false);
+        UUID joined = addHouseholdMembership(user.id(), "2025-03-01T00:00:00Z", false);
+        addHouseholdMembership(user.id(), "2025-04-01T00:00:00Z", true);
+        addHouseholdMembership(login(true).id(), "2025-05-01T00:00:00Z", false);
+        jdbc.update("UPDATE household_member SET user_role = 'owner' WHERE household_id = ?", owned);
+        jdbc.update("UPDATE household_member SET user_role = 'admin' WHERE household_id = ?", administered);
+        jdbc.update("UPDATE app_household SET name = 'Owned home' WHERE id = ?", owned);
+        jdbc.update("UPDATE app_household SET name = 'Administered home' WHERE id = ?", administered);
+        jdbc.update("UPDATE app_household SET name = 'Joined home' WHERE id = ?", joined);
+
+        mvc.perform(get("/api/v1/households").session(user.session()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(3))
+                .andExpect(jsonPath("$.data[0].id").value(joined.toString()))
+                .andExpect(jsonPath("$.data[0].name").value("Joined home"))
+                .andExpect(jsonPath("$.data[0].timeZone").value("Etc/UTC"))
+                .andExpect(jsonPath("$.data[0].role").value("member"))
+                .andExpect(jsonPath("$.data[1].id").value(administered.toString()))
+                .andExpect(jsonPath("$.data[1].name").value("Administered home"))
+                .andExpect(jsonPath("$.data[1].role").value("admin"))
+                .andExpect(jsonPath("$.data[2].id").value(owned.toString()))
+                .andExpect(jsonPath("$.data[2].name").value("Owned home"))
+                .andExpect(jsonPath("$.data[2].role").value("owner"))
+                .andExpect(jsonPath("$.requestId").isString());
+    }
+
+    @Test
+    void returnsAnEmptyListForAUserWithoutHouseholds() throws Exception {
+        mvc.perform(get("/api/v1/households").session(login(false).session()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").isArray())
+                .andExpect(jsonPath("$.data").isEmpty());
+    }
+
+    @Test
+    void requiresLoginToListHouseholds() throws Exception {
+        mvc.perform(get("/api/v1/households"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("Unauthenticated"));
+    }
+
+    @Test
     void listsMembersAndManagesChoresInTheMostRecentlyCreatedActiveHousehold() throws Exception {
         LoggedInUser user = login(true);
         UUID olderHousehold = addHouseholdMembership(user.id(), "2025-01-01T00:00:00Z", false);

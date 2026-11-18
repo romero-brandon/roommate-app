@@ -13,6 +13,9 @@ export default function HomePage() {
         <main style={{ padding: 24, fontFamily: 'sans-serif' }}>
             <h1>Home</h1>
             <p>Logged in as {user?.username}</p>
+            <button type="button" onClick={() => navigate('/households')}>
+                View my households
+            </button>
             <button type="button" onClick={() => navigate('/household/create')}>
                 Create household
             </button>

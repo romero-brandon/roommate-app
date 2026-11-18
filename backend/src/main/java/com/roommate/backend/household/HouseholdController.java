@@ -2,6 +2,7 @@ package com.roommate.backend.household;
 
 import com.roommate.backend.common.ActorContext;
 import com.roommate.backend.common.ApiResponse;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -21,6 +22,12 @@ public class HouseholdController {
 
     public HouseholdController(HouseholdService households) {
         this.households = households;
+    }
+
+    @GetMapping
+    public ApiResponse<List<HouseholdSummary>> listHouseholds(
+            @AuthenticationPrincipal UUID userId) {
+        return ApiResponse.of(households.listHouseholds(new ActorContext(userId)));
     }
 
     @PostMapping
