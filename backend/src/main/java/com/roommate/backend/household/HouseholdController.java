@@ -14,6 +14,8 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 
 @RestController
 @RequestMapping("/api/v1/households")
@@ -44,6 +46,21 @@ public class HouseholdController {
             @AuthenticationPrincipal UUID userId,
             @PathVariable UUID householdId) {
         return ApiResponse.of(households.getHousehold(new ActorContext(userId), householdId));
+    }
+
+    @GetMapping("/{householdId}/members")
+    public ApiResponse<HouseholdService.MemberPage> listMembers(@AuthenticationPrincipal UUID userId,
+            @PathVariable UUID householdId, @RequestParam(required = false) UUID cursor) {
+        return ApiResponse.of(households.listMembers(new ActorContext(userId), householdId, cursor));
+    }
+
+    public record RoleChange(String role, Integer expectedVersion) {}
+
+    @PatchMapping("/{householdId}/members/{memberId}")
+    public ApiResponse<MembershipView> setRole(@AuthenticationPrincipal UUID userId, @PathVariable UUID householdId,
+            @PathVariable UUID memberId, @RequestBody RoleChange change) {
+        return ApiResponse.of(households.setRole(new ActorContext(userId), householdId, memberId,
+                change.role(), change.expectedVersion()));
     }
 
     @PostMapping("/{householdId}/invitations")

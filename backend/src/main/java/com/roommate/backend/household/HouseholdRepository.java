@@ -4,6 +4,7 @@ import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import java.sql.Timestamp;
+import org.springframework.jdbc.core.RowMapper;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -37,6 +38,42 @@ public class HouseholdRepository {
     }
 
     public record InvitationLookup(UUID householdId, boolean revoked, boolean expired) {}
+
+    private static final String MEMBERS = """
+            SELECT m.id, u.username, m.user_role, m.joined_at, m.version
+            FROM household_member m JOIN app_user u ON u.id = m.user_id
+            WHERE m.household_id = ? AND m.left_at IS NULL
+            """;
+    private static final RowMapper<MembershipView> MEMBER_VIEW = (row, index) -> new MembershipView(
+            row.getObject("id", UUID.class), row.getString("username"), row.getString("user_role"),
+            row.getTimestamp("joined_at").toInstant(), row.getInt("version"));
+
+    public List<MembershipView> listMembers(UUID householdId, UUID cursor, int limit) {
+        if (cursor == null) {
+            return jdbc.query(MEMBERS + " ORDER BY m.id LIMIT ?", MEMBER_VIEW, householdId, limit);
+        }
+        return jdbc.query(MEMBERS + " AND m.id > ? ORDER BY m.id LIMIT ?", MEMBER_VIEW, householdId, cursor, limit);
+    }
+
+    public void lockHousehold(UUID householdId) {
+        jdbc.queryForList("SELECT id FROM app_household WHERE id = ? FOR UPDATE", UUID.class, householdId);
+    }
+
+    public MembershipView lockMember(UUID householdId, UUID memberId) {
+        return jdbc.query(MEMBERS + " AND m.id = ? FOR UPDATE OF m", MEMBER_VIEW, householdId, memberId)
+                .stream().findFirst().orElse(null);
+    }
+
+    public MembershipView updateRole(UUID householdId, UUID memberId, String role) {
+        return jdbc.queryForObject("""
+                UPDATE household_member m
+                SET user_role = ?, version = version + 1,
+                    promoted_at = CASE WHEN ? = 'admin' THEN clock_timestamp() ELSE NULL END
+                FROM app_user u
+                WHERE m.household_id = ? AND m.id = ? AND m.left_at IS NULL AND u.id = m.user_id
+                RETURNING m.id, u.username, m.user_role, m.joined_at, m.version
+                """, MEMBER_VIEW, role, role, householdId, memberId);
+    }
 
     public String findActiveRole(UUID householdId, UUID userId) {
         List<Map<String, Object>> rows = jdbc.queryForList("""
@@ -72,7 +109,7 @@ public class HouseholdRepository {
     public void reactivateMember(UUID householdId, UUID userId) { 
         jdbc.update("""
             UPDATE household_member
-            SET left_at = NULL, user_role = 'member', joined_at = now()
+            SET left_at = NULL, user_role = 'member', joined_at = now(), promoted_at = NULL, version = version + 1
             WHERE household_id = ? AND user_id = ?
             """,  householdId, userId);
     }

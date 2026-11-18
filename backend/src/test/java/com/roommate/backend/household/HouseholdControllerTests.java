@@ -1,6 +1,10 @@
 package com.roommate.backend.household;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
+import static org.mockito.Mockito.mockStatic;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -9,6 +13,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.LocalDate;
+import java.time.Duration;
+import java.time.Instant;
+import com.jayway.jsonpath.DocumentContext;
+import com.jayway.jsonpath.JsonPath;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import org.springframework.test.web.servlet.ResultActions;
 import java.time.ZoneOffset;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -205,6 +215,217 @@ class HouseholdControllerTests {
                 .andExpect(jsonPath("$.error.message").isString());
     }
 
+    @Test
+    void hh7OwnerCanGenerateASevenDayInvite() throws Exception {
+        LoggedInUser owner = login(true);
+        UUID household = ownedHousehold(owner);
+        Instant issued = Instant.parse("2026-11-20T15:00:00Z");
+        Instant expires = issued.plus(Duration.ofDays(7));
+        try (var time = mockStatic(Instant.class, CALLS_REAL_METHODS)) {
+            time.when(Instant::now).thenReturn(issued);
+            var invite = createInvite(owner, household);
+            assertEquals(expires, Instant.parse(invite.read("$.data.expiresAt", String.class)));
+        }
+        assertEquals(expires, jdbc.queryForObject(
+                "SELECT expires_at FROM app_invitation WHERE household_id = ? AND created_by = ?",
+                java.sql.Timestamp.class, household, owner.id()).toInstant());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"admin", "member"})
+    void hh7NonOwnersCannotGenerateInvites(String role) throws Exception {
+        UUID household = ownedHousehold(login(true));
+        LoggedInUser caller = login(true);
+        addMember(household, caller, role);
+        mvc.perform(post("/api/v1/households/{id}/invitations", household).session(caller.session()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.error.code").value("NotOwner"));
+        assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM app_invitation WHERE household_id = ?",
+                Integer.class, household));
+    }
+
+    @Test
+    void hh8JoiningWithOwnersCodeAddsMemberToSettingsRoster() throws Exception {
+        LoggedInUser owner = login(true);
+        UUID household = ownedHousehold(owner);
+        LoggedInUser joining = login(true);
+        String code = createInvite(owner, household).read("$.data.code");
+        join(joining, code).andExpect(status().isOk());
+        assertEquals("member", activeRole(household, joining));
+        mvc.perform(get(ROSTER, household).session(owner.session()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[*].username", containsInAnyOrder(owner.username(), joining.username())));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"unknown", "expired", "revoked"})
+    void hh9RejectsUnusableCodesWithoutAddingMembership(String kind) throws Exception {
+        LoggedInUser owner = login(true);
+        UUID household = ownedHousehold(owner);
+        LoggedInUser joining = login(true);
+        String code = UUID.randomUUID().toString();
+        if (!kind.equals("unknown")) {
+            var invite = createInvite(owner, household);
+            code = invite.read("$.data.code");
+            UUID id = UUID.fromString(invite.read("$.data.id", String.class));
+            if (kind.equals("revoked")) {
+                mvc.perform(delete("/api/v1/households/{household}/invitations/{invite}", household, id)
+                                .session(owner.session()))
+                        .andExpect(status().isNoContent());
+                assertEquals(true, jdbc.queryForObject(
+                        "SELECT revoked_at IS NOT NULL FROM app_invitation WHERE id = ?", Boolean.class, id));
+            } else {
+                jdbc.update("UPDATE app_invitation SET expires_at = now() - interval '1 second' WHERE id = ?", id);
+            }
+        }
+        boolean unknown = kind.equals("unknown");
+        join(joining, code).andExpect(unknown ? status().isNotFound() : status().isGone())
+                .andExpect(jsonPath("$.error.code").value(unknown ? "InvitationNotFound" : "InvitationExpired"));
+        assertEquals(0, jdbc.queryForObject(
+                "SELECT count(*) FROM household_member WHERE household_id = ? AND user_id = ?",
+                Integer.class, household, joining.id()));
+    }
+
+    @Test
+    void hh10RosterContainsExactlyTheFourActiveUsernamesInTheSelectedHousehold() throws Exception {
+        LoggedInUser owner = login(true);
+        UUID household = ownedHousehold(owner);
+        LoggedInUser admin = login(true);
+        LoggedInUser member = login(true);
+        LoggedInUser roommate = login(true);
+        addMember(household, admin, "admin");
+        addMember(household, member, "member");
+        addMember(household, roommate, "member");
+        LoggedInUser departed = login(true);
+        addMember(household, departed, "member");
+        jdbc.update("UPDATE household_member SET left_at = now() WHERE household_id = ? AND user_id = ?",
+                household, departed.id());
+        UUID otherHousehold = ownedHousehold(login(true));
+        addMember(otherHousehold, member, "admin");
+
+        mvc.perform(get(ROSTER, household).session(member.session()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[*].role", containsInAnyOrder("owner", "admin", "member", "member")))
+                .andExpect(jsonPath("$.data.items[*].username", containsInAnyOrder(
+                        owner.username(), admin.username(), member.username(), roommate.username())));
+    }
+
+    @Test
+    void settingsRosterRequiresLoginAndHouseholdMembership() throws Exception {
+        UUID household = ownedHousehold(login(true));
+        mvc.perform(get(ROSTER, household))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.code").value("Unauthenticated"));
+        mvc.perform(get(ROSTER, household).session(login(true).session()))
+                .andExpect(status().isNotFound());
+    }
+
+    // hh11: Only owners may promote or demote other members, and only the selected membership is affected. 
+    private static final String CHANGE_ROLE = "/api/v1/households/{household}/members/{member}";
+
+    @Test
+    void hh11OwnerPromotesThenDemotesOnlyTheSelectedMembership() throws Exception {
+        LoggedInUser owner = login(true);
+        UUID household = ownedHousehold(owner);
+        UUID otherHousehold = ownedHousehold(login(true));
+        LoggedInUser target = login(true);
+        addMember(household, target, "member");
+        addMember(otherHousehold, target, "member");
+
+        int version = 0;
+        UUID membership = membershipId(household, target);
+        for (String role : new String[] {"admin", "member"}) {
+            changeRole(owner, household, membership, role, version).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.version").value(++version))
+                    .andExpect(jsonPath("$.data.role").value(role));
+            assertEquals(role.equals("admin"), jdbc.queryForObject(
+                    "SELECT promoted_at IS NOT NULL FROM household_member WHERE id = ?", Boolean.class, membership));
+            assertEquals(role, activeRole(household, target));
+            assertEquals("member", activeRole(otherHousehold, target));
+            assertEquals("owner", activeRole(household, owner));
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"admin", "member"})
+    void hh11OnlyOwnersMayPromoteOrDemote(String callerRole) throws Exception {
+        UUID household = ownedHousehold(login(true));
+        LoggedInUser caller = login(true);
+        addMember(household, caller, callerRole);
+        for (String initial : new String[] {"member", "admin"}) {
+            LoggedInUser target = login(true);
+            addMember(household, target, initial);
+            changeRole(caller, household, membershipId(household, target), initial.equals("member") ? "admin" : "member", 0)
+                    .andExpect(status().isForbidden());
+            assertEquals(initial, activeRole(household, target));
+        }
+    }
+
+    @Test
+    void rejectsStaleInvalidAndOutOfScopeRoleChanges() throws Exception {
+        LoggedInUser owner = login(true);
+        UUID household = ownedHousehold(owner);
+        LoggedInUser target = login(true);
+        addMember(household, target, "member");
+        UUID membership = membershipId(household, target);
+        changeRole(owner, household, membership, "owner", 0).andExpect(status().isUnprocessableContent());
+        changeRole(owner, household, membershipId(household, owner), "member", 0).andExpect(status().isForbidden());
+        changeRole(owner, household, membership, "admin", 0).andExpect(status().isOk());
+        changeRole(owner, household, membership, "member", 0).andExpect(status().isConflict());
+        changeRole(owner, ownedHousehold(owner), membership, "member", 1).andExpect(status().isNotFound());
+        assertEquals("admin", activeRole(household, target));
+        jdbc.update("UPDATE household_member SET left_at = now() WHERE id = ?", membership);
+        changeRole(owner, household, membership, "member", 1).andExpect(status().isNotFound());
+    }
+
+    private static final String ROSTER = "/api/v1/households/{id}/members";
+
+    private UUID membershipId(UUID household, LoggedInUser user) {
+        return jdbc.queryForObject("SELECT id FROM household_member WHERE household_id = ? AND user_id = ?",
+                UUID.class, household, user.id());
+    }
+
+    private UUID ownedHousehold(LoggedInUser owner) {
+        UUID household = jdbc.queryForObject(
+                "INSERT INTO app_household (name, time_zone) VALUES ('Settings test', 'UTC') RETURNING id",
+                UUID.class);
+        addMember(household, owner, "owner");
+        return household;
+    }
+
+    private void addMember(UUID household, LoggedInUser user, String role) {
+        jdbc.update("INSERT INTO household_member (household_id, user_id, user_role) VALUES (?, ?, ?)",
+                household, user.id(), role);
+    }
+
+    private String activeRole(UUID household, LoggedInUser user) {
+        return jdbc.queryForObject("""
+                SELECT user_role FROM household_member WHERE household_id = ? AND user_id = ? AND left_at IS NULL
+                """, String.class, household, user.id());
+    }
+
+    private DocumentContext createInvite(LoggedInUser owner, UUID household) throws Exception {
+        var result = mvc.perform(post("/api/v1/households/{id}/invitations", household).session(owner.session()))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.code").isNotEmpty())
+                .andReturn();
+        return JsonPath.parse(result.getResponse().getContentAsString());
+    }
+
+    private ResultActions join(LoggedInUser user, String code) throws Exception {
+        return mvc.perform(post("/api/v1/households/join").session(user.session())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"" + code + "\"}"));
+    }
+
+    private ResultActions changeRole(LoggedInUser caller, UUID household, UUID membership, String role, int version)
+            throws Exception {
+        return mvc.perform(patch(CHANGE_ROLE, household, membership).session(caller.session())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"role":"%s","expectedVersion":%d}
+                        """.formatted(role, version)));
+    }
+
     private UUID addHouseholdMembership(UUID userId, String createdAt, boolean left) {
         UUID householdId = jdbc.queryForObject("""
                 INSERT INTO app_household (name, time_zone, created_at)
@@ -235,8 +456,8 @@ class HouseholdControllerTests {
                                 """.formatted(email, password)))
                 .andExpect(status().isOk())
                 .andReturn();
-        return new LoggedInUser(userId, (MockHttpSession) result.getRequest().getSession(false));
+        return new LoggedInUser(userId, "http-" + suffix, (MockHttpSession) result.getRequest().getSession(false));
     }
 
-    private record LoggedInUser(UUID id, MockHttpSession session) {}
+    private record LoggedInUser(UUID id, String username, MockHttpSession session) {}
 }
