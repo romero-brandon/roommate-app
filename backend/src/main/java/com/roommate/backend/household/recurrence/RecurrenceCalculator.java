@@ -12,7 +12,7 @@ public final class RecurrenceCalculator {
             case DAILY -> anchor.plusDays(period);
             case WEEKLY -> anchor.plusWeeks(period);
             case BIWEEKLY -> anchor.plusWeeks(2L * period);
-            case MONTHLY -> anchor.plusWeeks(period); 
+            case MONTHLY -> anchor.plusMonths(period); 
             case NONE -> throw new IllegalArgumentException("A one-time chore has no recurrence period");
         };
     }
