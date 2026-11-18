@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -30,6 +31,9 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -39,9 +43,17 @@ import org.springframework.web.context.WebApplicationContext;
 
 @SpringBootTest
 @Transactional
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class ChoreWorkflowTests {
     private static final Instant NOW = Instant.parse("2026-11-20T04:30:00Z");
     private static final LocalDateTime FIRST_DUE = LocalDateTime.parse("2026-11-21T09:00");
+    private static final String SCHEMA = "chore_workflow_test_" + UUID.randomUUID().toString().replace("-", "");
+
+    @DynamicPropertySource
+    static void isolateWorkerQueries(DynamicPropertyRegistry properties) {
+        properties.add("spring.flyway.schemas", () -> SCHEMA);
+        properties.add("spring.datasource.hikari.data-source-properties.currentSchema", () -> SCHEMA);
+    }
 
     @Autowired private CurrentHouseholdService service;
     @Autowired private RotationService rotation;
@@ -296,11 +308,16 @@ class ChoreWorkflowTests {
     }
 
     @TestConfiguration
-    static class FixedChoreClock {
+    static class WorkflowTestConfig {
         @Bean
         @Primary
         Clock fixedChoreClock() {
             return Clock.fixed(NOW, ZoneOffset.UTC);
+        }
+
+        @Bean
+        DisposableBean testSchemaCleanup(JdbcTemplate jdbc) {
+            return () -> jdbc.execute("DROP SCHEMA IF EXISTS " + SCHEMA + " CASCADE");
         }
     }
 }
