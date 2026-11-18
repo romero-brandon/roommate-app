@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Navigate, useOutletContext } from 'react-router';
 import { request } from '../api';
+import type { ChoreOptions, Member } from '../chores';
 import type { HouseholdSummary } from './HouseholdHome';
 
 type InvitationView = {
@@ -8,6 +9,35 @@ type InvitationView = {
     code: string;
     expiresAt: string;
 };
+
+function HouseholdMembers({ householdId }: { householdId: string }) {
+    const [members, setMembers] = useState<Member[] | null>(null);
+    const [error, setError] = useState<string | null>(null);
+
+    useEffect(() => {
+        const controller = new AbortController();
+        request<ChoreOptions>(`/households/${householdId}/chores/options`, { signal: controller.signal })
+            .then(options => setMembers(options.members))
+            .catch(() => {
+                if (!controller.signal.aborted) setError('Could not load household members.');
+            });
+        return () => controller.abort();
+    }, [householdId]);
+
+    return (
+        <section>
+            <h2>Household members</h2>
+            {error && <p role="alert">{error}</p>}
+            {!error && members === null && <p role="status">Loading members...</p>}
+            {members?.length === 0 && <p>No active members.</p>}
+            {members && members.length > 0 && (
+                <ul>
+                    {members.map(member => <li key={member.userId}>{member.name}</li>)}
+                </ul>
+            )}
+        </section>
+    );
+}
 
 export default function HouseholdSettings() {
     const household = useOutletContext<HouseholdSummary>();
@@ -69,6 +99,7 @@ export default function HouseholdSettings() {
         <main style={{ padding: 24, fontFamily: 'sans-serif' }}>
             <h1>Household Settings</h1>
             <p>{household.name}</p>
+            <HouseholdMembers householdId={householdId} />
             {error && <p role="alert" style={{ color: 'red' }}>{error}</p>}
             <section style={{ marginTop: 24 }}>
                 <h2>Invite a roommate</h2>
