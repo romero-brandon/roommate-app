@@ -1,4 +1,4 @@
-package com.roommate.backend.household;
+package com.roommate.backend.household.current;
 
 import java.util.UUID;
 

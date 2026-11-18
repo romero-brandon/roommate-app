@@ -110,8 +110,8 @@ export default function HouseholdHome() {
     return (
         <main style={{ padding: 24, fontFamily: 'sans-serif' }}>
             <h1>{household.name}</h1>
-            <button type="button" onClick={() => navigate('/chores/create')}>
-                Create chore
+            <button type="button" onClick={() => navigate(`/household/${household.id}/chores`)}>
+                View chores
             </button>
 
             {error && <p role="alert" style={{ color: 'red' }}>{error}</p>}
