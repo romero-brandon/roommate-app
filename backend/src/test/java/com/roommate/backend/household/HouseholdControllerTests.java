@@ -8,6 +8,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -131,6 +133,8 @@ class HouseholdControllerTests {
         LoggedInUser user = login(true);
         UUID olderHousehold = addHouseholdMembership(user.id(), "2025-01-01T00:00:00Z", false);
         UUID currentHousehold = addHouseholdMembership(user.id(), "2025-02-01T00:00:00Z", false);
+        jdbc.update("UPDATE household_member SET user_role = 'owner' WHERE household_id = ? AND user_id = ?",
+                currentHousehold, user.id());
         addHouseholdMembership(user.id(), "2025-03-01T00:00:00Z", true);
         jdbc.update("INSERT INTO app_chore (name, household_id) VALUES ('Older chore', ?)", olderHousehold);
 
@@ -144,8 +148,8 @@ class HouseholdControllerTests {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"name":"Take out trash","description":"Use the blue bin",
-                                 "dueDate":"2025-04-01T12:00:00","assigneeId":"%s"}
-                                """.formatted(user.id())))
+                                 "dueDate":"%s","assigneeId":"%s"}
+                                """.formatted(LocalDate.now(ZoneOffset.UTC).plusDays(1).atTime(12, 0), user.id())))
                 .andExpect(status().isCreated());
         UUID choreId = jdbc.queryForObject("""
                 SELECT id FROM app_chore WHERE household_id = ? AND name = 'Take out trash'

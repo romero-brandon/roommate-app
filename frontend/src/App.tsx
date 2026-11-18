@@ -23,6 +23,8 @@ export default function App() {
             <Route path="/households" element={<HouseholdListPage />} />
             <Route path="/household/create" element={<HouseholdCreationPage />} />
             <Route path="/household/:householdId" element={<HouseholdHome />} />
+            <Route path="/household/:householdId/chores/create" element={<ChoreCreation />} />
+            <Route path="/household/:householdId/chores" element={<ChoreList />} />
             <Route path="/chores/create" element={<ChoreCreation />} />
             <Route path="/chores" element={<ChoreList />} /> 
             <Route path="/household/join" element={<JoinHouseholdPage />} />

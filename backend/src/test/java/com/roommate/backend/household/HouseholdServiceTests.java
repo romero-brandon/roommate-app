@@ -2,10 +2,14 @@ package com.roommate.backend.household;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doAnswer;
 
 import com.roommate.backend.common.ActorContext;
 import com.roommate.backend.common.ApiException;
+import com.roommate.backend.household.chore.CreateChoreRequest;
+import com.roommate.backend.household.chore.CurrentHouseholdRepository;
+import com.roommate.backend.household.chore.CurrentHouseholdService;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -34,6 +38,9 @@ class HouseholdServiceTests {
 
     @MockitoSpyBean
     private HouseholdRepository households;
+
+    @MockitoSpyBean
+    private CurrentHouseholdRepository choreRepository;
 
     @Test
     void createsHouseholdAndActiveOwner() {
@@ -156,7 +163,13 @@ class HouseholdServiceTests {
         HouseholdView household = service.createHousehold(new ActorContext(userId), "Test home", "Etc/UTC");
 
         try {
-            CreateChoreRequest request = new CreateChoreRequest("Take out trash", null, null, UUID.randomUUID());
+            doAnswer(invocation -> {
+                UUID choreId = invocation.getArgument(0);
+                assertEquals(1, jdbc.queryForObject(
+                        "SELECT count(*) FROM app_chore WHERE id = ?", Integer.class, choreId));
+                throw new DataIntegrityViolationException("Simulated occurrence failure");
+            }).when(choreRepository).insertOccurrence(any(), isNull(), isNull(), isNull());
+            CreateChoreRequest request = new CreateChoreRequest("Take out trash", null, null, null);
             assertThrows(DataIntegrityViolationException.class, () -> currentHousehold.createChore(userId, request));
 
             assertEquals(0, jdbc.queryForObject(
