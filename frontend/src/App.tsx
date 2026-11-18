@@ -6,7 +6,8 @@ import RegisterPage from "./pages/RegisterPage";
 import HomePage from "./pages/HomePage";
 import HouseholdListPage from "./pages/HouseholdListPage";
 import HouseholdCreationPage from "./pages/HouseholdCreationPage";
-import HouseholdHome from "./pages/HouseholdHome";
+import HouseholdHome, { HouseholdLayout } from "./pages/HouseholdHome";
+import HouseholdSettings from "./pages/HouseHoldSettings";
 import ChoreCreation from "./pages/ChoreCreation"; 
 import ChoreList from "./pages/ChoreList";
 import JoinHouseholdPage from "./pages/JoinHouseholdPage";
@@ -22,7 +23,10 @@ export default function App() {
             <Route path="/home" element={<HomePage />} />
             <Route path="/households" element={<HouseholdListPage />} />
             <Route path="/household/create" element={<HouseholdCreationPage />} />
-            <Route path="/household/:householdId" element={<HouseholdHome />} />
+            <Route path="/household/:householdId" element={<HouseholdLayout />}>
+              <Route index element={<HouseholdHome />} />
+              <Route path="settings" element={<HouseholdSettings />} />
+            </Route>
             <Route path="/household/:householdId/chores/create" element={<ChoreCreation />} />
             <Route path="/household/:householdId/chores" element={<ChoreList />} />
             <Route path="/chores/create" element={<ChoreCreation />} />
