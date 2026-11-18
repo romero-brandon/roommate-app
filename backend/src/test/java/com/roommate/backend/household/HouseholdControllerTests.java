@@ -17,7 +17,7 @@ import java.time.Duration;
 import java.time.Instant;
 import com.jayway.jsonpath.DocumentContext;
 import com.jayway.jsonpath.JsonPath;
-import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import org.springframework.test.web.servlet.ResultActions;
 import java.time.ZoneOffset;
 import java.util.UUID;
@@ -254,8 +254,7 @@ class HouseholdControllerTests {
         assertEquals("member", activeRole(household, joining));
         mvc.perform(get(ROSTER, household).session(owner.session()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.members[*].userId", containsInAnyOrder(
-                        owner.id().toString(), joining.id().toString())));
+                .andExpect(jsonPath("$.data.items[*].username", containsInAnyOrder(owner.username(), joining.username())));
     }
 
     @ParameterizedTest
@@ -306,7 +305,8 @@ class HouseholdControllerTests {
 
         mvc.perform(get(ROSTER, household).session(member.session()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.members[*].name", containsInAnyOrder(
+                .andExpect(jsonPath("$.data.items[*].role", containsInAnyOrder("owner", "admin", "member", "member")))
+                .andExpect(jsonPath("$.data.items[*].username", containsInAnyOrder(
                         owner.username(), admin.username(), member.username(), roommate.username())));
     }
 
@@ -321,10 +321,9 @@ class HouseholdControllerTests {
     }
 
     // hh11: Only owners may promote or demote other members, and only the selected membership is affected. 
-    /*private static final String CHANGE_ROLE = "/api/v1/households/{household}/members/{member}/role";
+    private static final String CHANGE_ROLE = "/api/v1/households/{household}/members/{member}";
 
     @Test
-    @EnabledIfSystemProperty(named = "household.roleTests", matches = "true")
     void hh11OwnerPromotesThenDemotesOnlyTheSelectedMembership() throws Exception {
         LoggedInUser owner = login(true);
         UUID household = ownedHousehold(owner);
@@ -333,8 +332,14 @@ class HouseholdControllerTests {
         addMember(household, target, "member");
         addMember(otherHousehold, target, "member");
 
+        int version = 0;
+        UUID membership = membershipId(household, target);
         for (String role : new String[] {"admin", "member"}) {
-            changeRole(owner, household, target, role).andExpect(status().is2xxSuccessful());
+            changeRole(owner, household, membership, role, version).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.version").value(++version))
+                    .andExpect(jsonPath("$.data.role").value(role));
+            assertEquals(role.equals("admin"), jdbc.queryForObject(
+                    "SELECT promoted_at IS NOT NULL FROM household_member WHERE id = ?", Boolean.class, membership));
             assertEquals(role, activeRole(household, target));
             assertEquals("member", activeRole(otherHousehold, target));
             assertEquals("owner", activeRole(household, owner));
@@ -343,7 +348,6 @@ class HouseholdControllerTests {
 
     @ParameterizedTest
     @ValueSource(strings = {"admin", "member"})
-    @EnabledIfSystemProperty(named = "household.roleTests", matches = "true")
     void hh11OnlyOwnersMayPromoteOrDemote(String callerRole) throws Exception {
         UUID household = ownedHousehold(login(true));
         LoggedInUser caller = login(true);
@@ -351,14 +355,36 @@ class HouseholdControllerTests {
         for (String initial : new String[] {"member", "admin"}) {
             LoggedInUser target = login(true);
             addMember(household, target, initial);
-            changeRole(caller, household, target, initial.equals("member") ? "admin" : "member")
+            changeRole(caller, household, membershipId(household, target), initial.equals("member") ? "admin" : "member", 0)
                     .andExpect(status().isForbidden());
             assertEquals(initial, activeRole(household, target));
         }
     }
 
-    private static final String ROSTER = "/api/v1/households/{id}/chores/options";
- */
+    @Test
+    void rejectsStaleInvalidAndOutOfScopeRoleChanges() throws Exception {
+        LoggedInUser owner = login(true);
+        UUID household = ownedHousehold(owner);
+        LoggedInUser target = login(true);
+        addMember(household, target, "member");
+        UUID membership = membershipId(household, target);
+        changeRole(owner, household, membership, "owner", 0).andExpect(status().isUnprocessableContent());
+        changeRole(owner, household, membershipId(household, owner), "member", 0).andExpect(status().isForbidden());
+        changeRole(owner, household, membership, "admin", 0).andExpect(status().isOk());
+        changeRole(owner, household, membership, "member", 0).andExpect(status().isConflict());
+        changeRole(owner, ownedHousehold(owner), membership, "member", 1).andExpect(status().isNotFound());
+        assertEquals("admin", activeRole(household, target));
+        jdbc.update("UPDATE household_member SET left_at = now() WHERE id = ?", membership);
+        changeRole(owner, household, membership, "member", 1).andExpect(status().isNotFound());
+    }
+
+    private static final String ROSTER = "/api/v1/households/{id}/members";
+
+    private UUID membershipId(UUID household, LoggedInUser user) {
+        return jdbc.queryForObject("SELECT id FROM household_member WHERE household_id = ? AND user_id = ?",
+                UUID.class, household, user.id());
+    }
+
     private UUID ownedHousehold(LoggedInUser owner) {
         UUID household = jdbc.queryForObject(
                 "INSERT INTO app_household (name, time_zone) VALUES ('Settings test', 'UTC') RETURNING id",
@@ -391,10 +417,13 @@ class HouseholdControllerTests {
                 .contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"" + code + "\"}"));
     }
 
-    private ResultActions changeRole(LoggedInUser caller, UUID household, LoggedInUser target, String role)
+    private ResultActions changeRole(LoggedInUser caller, UUID household, UUID membership, String role, int version)
             throws Exception {
-        return mvc.perform(put(CHANGE_ROLE, household, target.id()).session(caller.session())
-                .contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"" + role + "\"}"));
+        return mvc.perform(patch(CHANGE_ROLE, household, membership).session(caller.session())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""
+                        {"role":"%s","expectedVersion":%d}
+                        """.formatted(role, version)));
     }
 
     private UUID addHouseholdMembership(UUID userId, String createdAt, boolean left) {
