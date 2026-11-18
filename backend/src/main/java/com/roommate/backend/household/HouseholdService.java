@@ -179,6 +179,38 @@ public class HouseholdService {
         return household;
     }
 
+    public record MemberPage(List<MembershipView> items, UUID nextCursor) {}
+
+    public MemberPage listMembers(ActorContext actor, UUID householdId, UUID cursor) {
+        getHousehold(actor, householdId);
+        int pageSize = 50;
+        List<MembershipView> members = households.listMembers(householdId, cursor, pageSize + 1);
+        if (members.size() <= pageSize) return new MemberPage(members, null);
+        List<MembershipView> page = members.subList(0, pageSize);
+        return new MemberPage(page, page.getLast().id());
+    }
+
+    @Transactional
+    public MembershipView setRole(ActorContext actor, UUID householdId, UUID memberId, String role, Integer expectedVersion) {
+        if (actor == null || actor.userId() == null) throw unauthenticated();
+        households.lockHousehold(householdId);
+        requireOwner(householdId, actor.userId());
+        MembershipView member = households.lockMember(householdId, memberId);
+        if (member == null) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "MemberNotFound", "Household member not found");
+        }
+        if ("owner".equals(member.role())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Forbidden", "The owner's role cannot be changed");
+        }
+        if (!"admin".equals(role) && !"member".equals(role)) throw invalid("Choose Administrator or Member");
+        if (expectedVersion == null || expectedVersion < 0) throw invalid("A membership version is required");
+        if (member.version() != expectedVersion) {
+            throw new ApiException(HttpStatus.CONFLICT, "Conflict", "The membership changed. Refresh the page and try again.");
+        }
+        if (role.equals(member.role())) return member;
+        return households.updateRole(householdId, memberId, role);
+    }
+
     private ApiException unauthenticated() {
         return new ApiException(HttpStatus.UNAUTHORIZED, "Unauthenticated", "Not logged in");
     }
