@@ -137,7 +137,7 @@ export default function HouseholdSettings() {
     }
 
     return (
-        <main style={{ padding: 24, fontFamily: 'sans-serif' }}>
+        <main style={{ padding: 24 }}>
             <h1>Household Settings</h1>
             <p>{household.name}</p>
             <HouseholdMembers householdId={householdId} />

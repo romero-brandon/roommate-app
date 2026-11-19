@@ -43,32 +43,32 @@ export default function JoinHouseholdPage() {
         }
     }
 
-    let buttonLabel = 'Join household';
+    let buttonLabel = 'Join';
     if (submitting) {
         buttonLabel = 'Joining…';
     }
 
     return (
-        <main style={{ maxWidth: 360, margin: '48px auto', fontFamily: 'sans-serif' }}>
-            <h1>Join household</h1>
+        <main className="page">
+            <form className="name-form" onSubmit={handleSubmit}>
+                <label htmlFor="invite-code" className="pill-label">Enter Invite Code</label>
 
-            <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 12 }}>
-                <label htmlFor="invite-code">Invite code</label>
-                <input
-                    id="invite-code"
-                    type="text"
-                    placeholder="Paste invite code"
-                    value={code}
-                    onChange={e => setCode(e.target.value)}
-                    disabled={submitting}
-                    required
-                />
+                <div className="name-form-fields">
+                    <input
+                        id="invite-code"
+                        type="text"
+                        value={code}
+                        onChange={e => setCode(e.target.value)}
+                        disabled={submitting}
+                        required
+                    />
 
-                {error && <p role="alert" style={{ color: 'red' }}>{error}</p>}
+                    {error && <p role="alert" className="error-text">{error}</p>}
 
-                <button type="submit" disabled={submitting}>
-                    {buttonLabel}
-                </button>
+                    <button type="submit" disabled={submitting}>
+                        {buttonLabel}
+                    </button>
+                </div>
             </form>
         </main>
     );

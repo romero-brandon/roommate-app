@@ -48,7 +48,7 @@ export default function RegisterPage() {
   }
 
   return (
-    <main style={{ maxWidth: 360, margin: '48px auto', fontFamily: 'sans-serif' }}>
+    <main style={{ maxWidth: 360, margin: '48px auto' }}>
       <h1>Create account</h1>
       <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 12 }}>
         <input placeholder="Username" value={username} onChange={e => setUsername(e.target.value)} required />

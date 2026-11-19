@@ -25,7 +25,7 @@ export default function LoginPage() {
   }
 
   return (
-    <main style={{ maxWidth: 360, margin: '48px auto', fontFamily: 'sans-serif' }}>
+    <main style={{ maxWidth: 360, margin: '48px auto' }}>
       <h1>Log in</h1>
       <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 12 }}>
         <input type="email" placeholder="Email" value={email} onChange={e => setEmail(e.target.value)} required />

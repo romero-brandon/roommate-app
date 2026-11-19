@@ -43,7 +43,7 @@ export default function HouseholdListPage() {
     }, []);
 
     return (
-        <main style={{ padding: 24, fontFamily: 'sans-serif' }}>
+        <main style={{ padding: 24 }}>
             <h1>My Households</h1>
             {loading && <p role="status">Loading households...</p>}
             {!loading && error && <p role="alert" style={{ color: 'red' }}>{error}</p>}

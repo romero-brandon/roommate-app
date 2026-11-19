@@ -40,38 +40,43 @@ export default function HouseholdCreationPage() {
 
             navigate(`/household/${household.id}`, { replace: true });
         } catch (err) {
-            setError(
-                err instanceof Error
-                    ? err.message
-                    : 'Failed to create household'
-            );
+            if (err instanceof Error) {
+                setError(err.message);
+            } else {
+                setError('Failed to create household');
+            }
         } finally {
             setSubmitting(false);
         }
     }
 
+    let buttonLabel = 'Create';
+    if (submitting) {
+        buttonLabel = 'Creating…';
+    }
+
     return (
-        <main style={{ maxWidth: 360, margin: '48px auto', fontFamily: 'sans-serif' }}>
-            <h1>Create household</h1>
+        <main className="page">
+            <form className="name-form" onSubmit={handleSubmit}>
+                <label htmlFor="household-name" className="pill-label">Enter Household Name</label>
 
-            <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 12 }}>
-                <label htmlFor="household-name">Household name</label>
-                <input
-                    id="household-name"
-                    type="text"
-                    placeholder="Household name"
-                    value={name}
-                    onChange={e => setName(e.target.value)}
-                    maxLength={80}
-                    disabled={submitting}
-                    required
-                />
+                <div className="name-form-fields">
+                    <input
+                        id="household-name"
+                        type="text"
+                        value={name}
+                        onChange={e => setName(e.target.value)}
+                        maxLength={80}
+                        disabled={submitting}
+                        required
+                    />
 
-                {error && <p role="alert" style={{ color: 'red' }}>{error}</p>}
+                    {error && <p role="alert" className="error-text">{error}</p>}
 
-                <button type="submit" disabled={submitting}>
-                    {submitting ? 'Creating…' : 'Create household'}
-                </button>
+                    <button type="submit" disabled={submitting}>
+                        {buttonLabel}
+                    </button>
+                </div>
             </form>
         </main>
     );

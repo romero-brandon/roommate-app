@@ -11,6 +11,7 @@ import HouseholdSettings from "./pages/HouseHoldSettings";
 import ChoreCreation from "./pages/ChoreCreation"; 
 import ChoreList from "./pages/ChoreList";
 import JoinHouseholdPage from "./pages/JoinHouseholdPage";
+import AppShell from "./AppShell";
 
 export default function App() {
   return (
@@ -20,18 +21,20 @@ export default function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route element={<RequireAuth />}>
-            <Route path="/home" element={<HomePage />} />
-            <Route path="/households" element={<HouseholdListPage />} />
-            <Route path="/household/create" element={<HouseholdCreationPage />} />
-            <Route path="/household/:householdId" element={<HouseholdLayout />}>
-              <Route index element={<HouseholdHome />} />
-              <Route path="settings" element={<HouseholdSettings />} />
+            <Route element={<AppShell />}>
+              <Route path="/home" element={<HomePage />} />
+              <Route path="/households" element={<HouseholdListPage />} />
+              <Route path="/household/create" element={<HouseholdCreationPage />} />
+              <Route path="/household/:householdId" element={<HouseholdLayout />}>
+                <Route index element={<HouseholdHome />} />
+                <Route path="settings" element={<HouseholdSettings />} />
+              </Route>
+              <Route path="/household/:householdId/chores/create" element={<ChoreCreation />} />
+              <Route path="/household/:householdId/chores" element={<ChoreList />} />
+              <Route path="/chores/create" element={<ChoreCreation />} />
+              <Route path="/chores" element={<ChoreList />} /> 
+              <Route path="/household/join" element={<JoinHouseholdPage />} />
             </Route>
-            <Route path="/household/:householdId/chores/create" element={<ChoreCreation />} />
-            <Route path="/household/:householdId/chores" element={<ChoreList />} />
-            <Route path="/chores/create" element={<ChoreCreation />} />
-            <Route path="/chores" element={<ChoreList />} /> 
-            <Route path="/household/join" element={<JoinHouseholdPage />} />
           </Route>
           <Route path="*" element={<Navigate to="/home" replace />} />
         </Routes>

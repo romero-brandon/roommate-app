@@ -1,0 +1,149 @@
+.app-shell {
+  position: relative;
+  min-height: 100svh;
+}
+
+.account-button {
+  position: fixed;
+  top: 20px;
+  right: 24px;
+  z-index: 10;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--avatar-bg);
+  color: var(--avatar-fg);
+}
+
+.account-button:hover {
+  filter: brightness(0.95);
+}
+
+.sidebar-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: rgba(20, 20, 20, 0.92);
+}
+
+.account-sidebar {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  width: min(370px, 100%);
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  animation: slide-in 0.2s ease-out;
+}
+
+@keyframes slide-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.sidebar-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 44px 26px 0;
+  margin-bottom: 72px;
+}
+
+.sidebar-header h2 {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 400;
+}
+
+.sidebar-close {
+  background: none;
+  padding: 0;
+  border-radius: 0;
+  font-size: 0.95rem;
+  color: var(--text-h);
+}
+
+.sidebar-close:hover {
+  text-decoration: underline;
+}
+
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar-link {
+  text-align: left;
+  border-radius: 0;
+  padding: 24px 26px;
+  font-size: 1.15rem;
+  background: var(--bg);
+  color: var(--text-h);
+}
+
+
+.sidebar-link:nth-child(odd) {
+  background: var(--row-gray);
+}
+
+.sidebar-link:hover {
+  background: var(--sage);
+}
+
+.sidebar-footer {
+  margin-top: auto;
+  padding: 0 16px 24px 30px;
+}
+
+.sidebar-household {
+  font-size: 1.15rem;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 18px;
+}
+
+.sidebar-user {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.sidebar-user .avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--avatar-bg);
+  color: var(--avatar-fg);
+  flex-shrink: 0;
+}
+
+.sidebar-user .avatar svg {
+  width: 22px;
+  height: 22px;
+}
+
+.sidebar-username {
+  font-size: 1.15rem;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.logout-button {
+  background: var(--danger);
+  font-size: 0.85rem;
+  padding: 4px 18px;
+}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Outlet, useNavigate, useOutletContext, useParams } from 'react-router';
 import { request } from '../api';
+import { saveCurrentHousehold } from '../currentHousehold';
 
 export type HouseholdSummary = {
     id: string;
@@ -21,19 +22,34 @@ function HouseholdLoader({ householdId }: { householdId: string }) {
     useEffect(() => {
         const controller = new AbortController();
         request<HouseholdSummary>(`/households/${householdId}`, { signal: controller.signal })
-            .then(setHousehold)
+            .then(loaded => {
+                setHousehold(loaded);
+                // Remember this as the current household for the account sidebar.
+                saveCurrentHousehold({ id: loaded.id, name: loaded.name });
+            })
             .catch(err => {
                 if (!controller.signal.aborted) {
-                    setError(err instanceof Error ? err.message : 'Failed to load household');
+                    if (err instanceof Error) {
+                        setError(err.message);
+                    } else {
+                        setError('Failed to load household');
+                    }
                 }
             });
         return () => controller.abort();
     }, [householdId]);
 
     if (!household) {
+        if (error) {
+            return (
+                <main className="page">
+                    <p role="alert" className="error-text">{error}</p>
+                </main>
+            );
+        }
         return (
-            <main style={{ padding: 24, fontFamily: 'sans-serif' }}>
-                {error ? <p role="alert" style={{ color: 'red' }}>{error}</p> : <p>Loading…</p>}
+            <main className="page">
+                <p>Loading…</p>
             </main>
         );
     }
@@ -46,16 +62,18 @@ export default function HouseholdHome() {
     const navigate = useNavigate();
 
     return (
-        <main style={{ padding: 24, fontFamily: 'sans-serif' }}>
-            <h1>{household.name}</h1>
-            <button type="button" onClick={() => navigate(`/household/${household.id}/chores`)}>
-                View chores
-            </button>
-            {household.role === 'owner' && (
-                <button type="button" onClick={() => navigate('settings')}>
-                    Household Settings
+        <main className="page">
+            <h1 className="page-greeting">Welcome to {household.name}</h1>
+            <div className="household-actions">
+                <button type="button" onClick={() => navigate(`/household/${household.id}/chores`)}>
+                    View chores
                 </button>
-            )}
+                {household.role === 'owner' && (
+                    <button type="button" onClick={() => navigate('settings')}>
+                        Household Settings
+                    </button>
+                )}
+            </div>
         </main>
     );
 }
