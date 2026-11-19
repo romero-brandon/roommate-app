@@ -11,7 +11,7 @@ class RecurrenceCalculatorTests {
     private static final ZoneId NEW_YORK = ZoneId.of("America/New_York");
 
     @Test
-    void monthlyKeepsTheOriginalDayAfterAShortMonth() {
+    void ro5MonthlyKeepsTheOriginalDayAfterAShortMonth() {
         var anchor = LocalDateTime.parse("2027-01-31T09:00");
         assertEquals(LocalDateTime.parse("2027-02-28T09:00"),
                 RecurrenceCalculator.period(anchor, RecurrenceFrequency.MONTHLY, 1));

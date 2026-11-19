@@ -78,7 +78,7 @@ class ChoreWorkflowTests {
     }
 
     @Test
-    void catchesUpInOrderAndCompletesExactlyOneOccurrence() {
+    void ro2Ro3CatchesUpInOrderAndCompletesExactlyOneOccurrence() {
         String scope = household.toString();
         UUID chore = recurringChore();
         Instant later = Instant.parse("2026-12-06T00:00:00Z");
@@ -103,7 +103,7 @@ class ChoreWorkflowTests {
     }
 
     @Test
-    void pausesOnDepartureAndResumesWithoutBackfillingPausedWeeks() {
+    void ro6PausesOnDepartureAndResumesWithoutBackfillingPausedWeeks() {
         UUID chore = recurringChore();
         jdbc.update("UPDATE household_member SET left_at = now() WHERE household_id = ? AND user_id = ?", household, noah);
         assertEquals(0, rotation.generateDueOccurrences(Instant.parse("2026-12-06T00:00:00Z"), 100));
@@ -117,7 +117,7 @@ class ChoreWorkflowTests {
     }
 
     @Test
-    void validatesRolesHouseholdDateAndAssigneeBeforeCreating() {
+    void ch2Ch4Ch10ValidatesRolesHouseholdDateAndAssigneeBeforeCreating() {
         String scope = household.toString();
         UUID outsider = user();
         assertEquals(HttpStatus.FORBIDDEN, assertThrows(ApiException.class, () ->
@@ -136,7 +136,7 @@ class ChoreWorkflowTests {
     }
 
     @Test
-    void enforcesOccurrencePermissionsAcrossHttp() throws Exception {
+    void co3Sec2EnforcesOccurrencePermissionsAcrossHttp() throws Exception {
         UUID outsider = user();
         recurringChore();
         var first = service.getChores(owner, household.toString(), false).getFirst();
@@ -155,7 +155,7 @@ class ChoreWorkflowTests {
     }
 
     @Test
-    void refusesUndoOutsideTheCompletionWindow() {
+    void co6RefusesUndoOutsideTheCompletionWindow() {
         String scope = household.toString();
         var input = new CreateChoreRequest("Vacuum", null, FIRST_DUE, maya);
         service.createChore(owner, scope, input);
@@ -171,7 +171,7 @@ class ChoreWorkflowTests {
     }
 
     @Test
-    void editsAssignsUndoesAndCancelsWithoutRemovingHistory() {
+    void co5Hi2EditsAssignsUndoesAndCancelsWithoutRemovingHistory() {
         String scope = household.toString();
         UUID chore = recurringChore();
         var first = service.getChores(owner, scope, false).getFirst();
@@ -198,7 +198,7 @@ class ChoreWorkflowTests {
     }
 
     @Test
-    void queuesEachReminderOnceAndSkipsCompletedChores() {
+    void sec3QueuesEachReminderOnceAndSkipsCompletedChores() {
         UUID chore = recurringChore();
         Instant beforeDue = Instant.parse("2026-11-21T12:00:00Z");
         notifications.queueReminders(beforeDue);
@@ -228,7 +228,7 @@ class ChoreWorkflowTests {
     }
 
     @Test
-    void dispatchesCurrentAssignmentOnceAndSuppressesWorkForCompletedChores() {
+    void ch9DispatchesCurrentAssignmentOnceAndSuppressesWorkForCompletedChores() {
         String scope = household.toString();
         UUID firstChore = service.createChore(owner, scope, new CreateChoreRequest("Vacuum", null, FIRST_DUE, maya));
         UUID secondChore = service.createChore(owner, scope, new CreateChoreRequest("Dust", null, FIRST_DUE, maya));

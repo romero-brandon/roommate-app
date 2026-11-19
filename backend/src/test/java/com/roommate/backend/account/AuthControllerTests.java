@@ -26,7 +26,7 @@ class AccountServiceTest {
     }
 
     @Test
-    void registerCreatesAccount() {
+    void acc1RegisterCreatesAccount() {
         UserView view = accounts.register(request("testuser", "testuser@example.test", "password123"));
 
         assertEquals("testuser", view.username());
@@ -34,14 +34,14 @@ class AccountServiceTest {
     }
 
     @Test
-    void registerLowercasesEmail() {
+    void acc2RegisterLowercasesEmail() {
         UserView view = accounts.register(request("testuser", "TestUser@Example.TEST", "password123"));
 
         assertEquals("testuser@example.test", view.email());
     }
 
     @Test
-    void registerDoesNotStorePlainPassword() {
+    void acc4RegisterDoesNotStorePlainPassword() {
         accounts.register(request("testuser", "testuser@example.test", "password123"));
 
         User saved = users.findByEmail("testuser@example.test").orElseThrow();
@@ -50,7 +50,7 @@ class AccountServiceTest {
     }
 
     @Test
-    void registerRejectsDuplicateEmail() {
+    void acc5RegisterRejectsDuplicateEmail() {
         accounts.register(request("testuser", "testuser@example.test", "password123"));
         try {
             accounts.register(request("testuser2", "testuser@example.test", "password123"));
@@ -59,7 +59,7 @@ class AccountServiceTest {
     }
 
     @Test
-    void registerRejectsDuplicateEmailWithDifferentCase() {
+    void acc5RegisterRejectsDuplicateEmailWithDifferentCase() {
         accounts.register(request("testuser", "testuser@example.test", "password123"));
         try {
             accounts.register(request("testuser2", "TESTUSER@example.test", "password123"));
@@ -68,7 +68,7 @@ class AccountServiceTest {
     }
 
     @Test
-    void loginWithCorrectPasswordReturnsUser() {
+    void acc7LoginWithCorrectPasswordReturnsUser() {
         accounts.register(request("testuser", "testuser@example.test", "password123"));
 
         User user = accounts.authenticate("testuser@example.test", "password123");
@@ -76,7 +76,7 @@ class AccountServiceTest {
     }
 
     @Test
-    void loginWorksWithDifferentEmailCase() {
+    void acc7LoginWorksWithDifferentEmailCase() {
         accounts.register(request("testuser", "testuser@example.test", "password123"));
 
         User user = accounts.authenticate("TESTUSER@Example.test", "password123");
@@ -84,7 +84,7 @@ class AccountServiceTest {
     }
 
     @Test
-    void loginWithWrongPasswordFails() {
+    void acc8LoginWithWrongPasswordFails() {
         accounts.register(request("testuser", "testuser@example.test", "password123"));
         try {
             accounts.authenticate("testuser@example.test", "wrongpassword");
@@ -95,7 +95,7 @@ class AccountServiceTest {
     }
 
     @Test
-    void loginWithUnknownEmailGivesSameMessage() {
+    void acc8LoginWithUnknownEmailGivesSameMessage() {
         try {
             accounts.authenticate("nobody@example.test", "password123");
             fail("expected unknown email to be rejected");

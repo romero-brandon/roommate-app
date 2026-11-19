@@ -43,7 +43,7 @@ class HouseholdServiceTests {
     private CurrentHouseholdRepository choreRepository;
 
     @Test
-    void createsHouseholdAndActiveOwner() {
+    void hh1CreatesHouseholdAndActiveOwner() {
         UUID userId = createUser(true);
 
         HouseholdView household = service.createHousehold(
@@ -66,7 +66,7 @@ class HouseholdServiceTests {
 
     @ParameterizedTest
     @ValueSource(ints = {1, 80})
-    void acceptsNameLengthBoundaries(int length) {
+    void hh2AcceptsNameLengthBoundaries(int length) {
         HouseholdView household = service.createHousehold(
                 new ActorContext(createUser(true)), "x".repeat(length), "Etc/UTC");
 
@@ -76,7 +76,7 @@ class HouseholdServiceTests {
     @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(strings = {" ", "\t\n", "\u2003"})
-    void rejectsMissingOrBlankNames(String name) {
+    void hh2RejectsMissingOrBlankNames(String name) {
         ApiException error = assertThrows(ApiException.class, () -> service.createHousehold(
                 new ActorContext(createUser(true)), name, "Etc/UTC"));
 
@@ -84,7 +84,7 @@ class HouseholdServiceTests {
     }
 
     @Test
-    void rejectsNamesLongerThan80Characters() {
+    void hh2RejectsNamesLongerThan80Characters() {
         ApiException error = assertThrows(ApiException.class, () -> service.createHousehold(
                 new ActorContext(createUser(true)), "x".repeat(81), "Etc/UTC"));
 
@@ -93,7 +93,7 @@ class HouseholdServiceTests {
 
     @ParameterizedTest
     @ValueSource(strings = {"America/New_York", "Europe/London", "Asia/Kathmandu", "UTC"})
-    void acceptsIanaZones(String timeZone) {
+    void hh3AcceptsIanaZones(String timeZone) {
         HouseholdView household = service.createHousehold(
                 new ActorContext(createUser(true)), "Home", timeZone);
 
@@ -103,7 +103,7 @@ class HouseholdServiceTests {
     @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(strings = {"Invalid/Zone", "+05:00", "GMT+02:00", " America/New_York "})
-    void rejectsInvalidZonesAndOffsetOnlyZones(String timeZone) {
+    void hh3RejectsInvalidZonesAndOffsetOnlyZones(String timeZone) {
         ApiException error = assertThrows(ApiException.class, () -> service.createHousehold(
                 new ActorContext(createUser(true)), "Home", timeZone));
 
@@ -111,7 +111,7 @@ class HouseholdServiceTests {
     }
 
     @Test
-    void rejectsUnverifiedUsers() {
+    void hh4RejectsUnverifiedUsers() {
         UUID userId = createUser(false);
         ApiException error = assertThrows(ApiException.class, () -> service.createHousehold(
                 new ActorContext(userId), "Home", "Etc/UTC"));
@@ -123,7 +123,7 @@ class HouseholdServiceTests {
     }
 
     @Test
-    void rejectsMissingOrUnknownActors() {
+    void hh5RejectsMissingOrUnknownActors() {
         for (ActorContext actor : new ActorContext[] {
                 null, new ActorContext(null), new ActorContext(UUID.randomUUID())}) {
             ApiException error = assertThrows(ApiException.class,
@@ -134,7 +134,7 @@ class HouseholdServiceTests {
 
     @Test
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    void rollsBackHouseholdWhenOwnerMembershipFails() {
+    void hh6RollsBackHouseholdWhenOwnerMembershipFails() {
         UUID userId = createUser(true);
         String name = "Rollback " + UUID.randomUUID();
         doAnswer(invocation -> {

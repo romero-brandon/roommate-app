@@ -51,7 +51,7 @@ class CurrentHouseholdServiceTests {
     }
 
     @Test
-    void createsAChoreAndUsesItsIdForTheOccurrence() {
+    void ch1CreatesAChoreAndUsesItsIdForTheOccurrence() {
         UUID userId = UUID.randomUUID();
         UUID householdId = UUID.randomUUID();
         UUID choreId = UUID.randomUUID();
@@ -92,7 +92,7 @@ class CurrentHouseholdServiceTests {
     }
 
     @Test
-    void listsChoresForTheHouseholdResolvedFromTheUser() {
+    void ch6ListsChoresForTheHouseholdResolvedFromTheUser() {
         UUID userId = UUID.randomUUID();
         UUID householdId = UUID.randomUUID();
         when(repository.findCurrentHouseholdId(userId)).thenReturn(Optional.of(householdId));
