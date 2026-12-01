@@ -7,7 +7,7 @@ This draft expands selected cases from Sections 5.2, 5.3, 5.5, and 5.7 of the te
 - Give each case fresh users and households. Use Household A with an Owner, an Administrator, Member Maya, and Member Noah. Use Household B with a separate Owner and Member Riley. Add former or unverified users only for the cases that need them.
 - Use PostgreSQL and Spring MockMvc for API cases. Sign in through the real login endpoint and keep a separate session for each user. Roll back or clean up the data after each case.
 - For browser cases, repeat on the browsers listed in the plan. Check both the visible result and the browser's network response when the case specifies an HTTP status.
-- For time-based cases, use a fixed test clock. Check notification delivery with the fake email gateway. Reset both after each test. Treat a missing endpoint, test clock, or gateway as a blocker for the affected check.
+- For time-based cases, use a fixed test clock and reset it after each test.
 - Mark a case as passed only when every expected result is observed. Record the case ID, tested commit, inputs, and actual result for any failure.
 
 ## Household and invitations
@@ -29,8 +29,8 @@ This draft expands selected cases from Sections 5.2, 5.3, 5.5, and 5.7 of the te
 | CH-3 | Chore.Create.Name | Check field length boundaries | As an Administrator, submit separate requests with names of 1, 2, 60, and 61 characters. Omit the description in these requests. Then submit a valid name with descriptions of 500 and 501 characters. | Names of 2 and 60 characters succeed, as does a 500-character description. A 1- or 61-character name and a 501-character description each return HTTP 422. Rejected requests leave no chore or occurrence. |
 | CH-4 | Chore.DueDate, BR-3 | Use the household's local date | Set A's time zone to `America/New_York` and the test clock to `2026-11-20T04:30:00Z`, which is November 19 at 11:30 p.m. in A. As Administrator, submit one chore due November 18 and another due November 19 at 11:45 p.m. local time. | The November 18 request returns HTTP 422 `ValidationError` and saves nothing. The November 19 request succeeds because it is still today in A. |
 | CH-6 | Chore.View, Assignment.View | Show all chores and filter to personal assignments | In Household A, seed five pending chores, two assigned to Maya and three assigned elsewhere or unassigned. Seed a sixth chore in B. As Maya, open All Chores and then My Chores. | All Chores shows exactly A's five chores. My Chores shows exactly Maya's two. The chore from B is absent from both views. |
-| CH-9 | Assignment.Create | Assign an existing chore | Seed one unassigned chore in A. As Administrator, assign it to Maya. Inspect the saved occurrence and the fake email gateway. | The occurrence is assigned to Maya and changes to Open. Maya receives an assignment email for that chore. |
-| CH-10 | Assignment.Member | Reject an assignee from another household | Seed an unassigned chore in A. As Administrator of A, submit an assignment with Riley as the proposed assignee through the API. | The request is rejected. The existing occurrence stays Unassigned and Riley receives no assignment email. |
+| CH-9 | Assignment.Create | Assign an existing chore | Seed one unassigned chore in A. As Administrator, assign it to Maya. Inspect the saved occurrence. | The occurrence is assigned to Maya and changes to Open. |
+| CH-10 | Assignment.Member | Reject an assignee from another household | Seed an unassigned chore in A. As Administrator of A, submit an assignment with Riley as the proposed assignee through the API. | The request is rejected. The existing occurrence stays Unassigned. |
 
 ## Completion and history
 

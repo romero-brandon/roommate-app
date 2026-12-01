@@ -29,7 +29,7 @@ public class CurrentHouseholdRepository {
             SELECT c.id AS chore_id, c.creator_id, c.canceled_at IS NOT NULL AS series_canceled,
                    o.id, o.name, o.description, o.due_date,
                    o.assignee_id, u.username AS assignee_name, o.completed_at, o.canceled_at,
-                   o.version, o.due_version, r.frequency, COALESCE(r.paused, FALSE) AS rotation_paused
+                   o.version, r.frequency, COALESCE(r.paused, FALSE) AS rotation_paused
             FROM app_chore_occurrence o
             JOIN app_chore c ON c.id = o.chore_id
             LEFT JOIN app_user u ON u.id = o.assignee_id
@@ -128,23 +128,20 @@ public class CurrentHouseholdRepository {
     void edit(Occurrence original, String name, String description, Instant dueDate) {
         jdbc.update("""
                 UPDATE app_chore_occurrence
-                SET name = ?, description = ?, due_date = ?, version = version + 1,
-                    due_version = due_version + CASE WHEN due_date IS DISTINCT FROM ? THEN 1 ELSE 0 END
+                SET name = ?, description = ?, due_date = ?, version = version + 1
                 WHERE id = ?
-                """, name, description, utc(dueDate), utc(dueDate), original.id());
+                """, name, description, utc(dueDate), original.id());
     }
 
     void assign(UUID occurrenceId, UUID assigneeId) {
         jdbc.update("""
-                UPDATE app_chore_occurrence SET assignee_id = ?, version = version + 1,
-                    due_version = due_version + 1 WHERE id = ?
+                UPDATE app_chore_occurrence SET assignee_id = ?, version = version + 1 WHERE id = ?
                 """, assigneeId, occurrenceId);
     }
 
     void setCompleted(UUID id, Instant time) {
         jdbc.update("""
-                UPDATE app_chore_occurrence SET completed_at = ?, version = version + 1,
-                    due_version = due_version + 1 WHERE id = ?
+                UPDATE app_chore_occurrence SET completed_at = ?, version = version + 1 WHERE id = ?
                 """, utc(time), id);
     }
 
@@ -205,14 +202,14 @@ public class CurrentHouseholdRepository {
                 row.getObject("creator_id", UUID.class), row.getString("name"), row.getString("description"),
                 row.getObject("due_date", OffsetDateTime.class), row.getObject("assignee_id", UUID.class),
                 row.getString("assignee_name"), row.getObject("completed_at", OffsetDateTime.class),
-                row.getObject("canceled_at", OffsetDateTime.class), row.getInt("version"), row.getInt("due_version"),
+                row.getObject("canceled_at", OffsetDateTime.class), row.getInt("version"),
                 frequency == null ? RecurrenceFrequency.NONE : RecurrenceFrequency.valueOf(frequency),
                 row.getBoolean("rotation_paused"), row.getBoolean("series_canceled"));
     }
 
     record Occurrence(UUID id, UUID choreId, UUID creatorId, String name, String description,
                       OffsetDateTime dueDate, UUID assigneeId, String assigneeName, OffsetDateTime completedAt,
-                      OffsetDateTime canceledAt, int version, int dueVersion, RecurrenceFrequency recurrence,
+                      OffsetDateTime canceledAt, int version, RecurrenceFrequency recurrence,
                       boolean rotationPaused, boolean seriesCanceled) {
         ChoreResponse view(Instant now) {
             return new ChoreResponse(choreId, id, name, description, dueDate, assigneeName, assigneeId, creatorId,

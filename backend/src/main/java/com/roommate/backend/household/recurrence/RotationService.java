@@ -3,7 +3,6 @@ package com.roommate.backend.household.recurrence;
 import static com.roommate.backend.household.recurrence.RecurrenceCalculator.instant;
 import static com.roommate.backend.household.recurrence.RecurrenceCalculator.period;
 
-import com.roommate.backend.household.chore.ChoreNotifications;
 import com.roommate.backend.household.chore.CurrentHouseholdRepository;
 import com.roommate.backend.household.chore.CurrentHouseholdService;
 import com.roommate.backend.household.recurrence.RotationRepository.Rule;
@@ -22,14 +21,12 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class RotationService {
     private final RotationRepository rules;
     private final CurrentHouseholdRepository chores;
-    private final ChoreNotifications notifications;
     private final TransactionTemplate transactions;
 
-    RotationService(RotationRepository rules, CurrentHouseholdRepository chores, ChoreNotifications notifications,
+    RotationService(RotationRepository rules, CurrentHouseholdRepository chores,
                     PlatformTransactionManager transactionManager) {
         this.rules = rules;
         this.chores = chores;
-        this.notifications = notifications;
         this.transactions = new TransactionTemplate(transactionManager);
     }
 
@@ -95,7 +92,6 @@ public class RotationService {
         LocalDateTime localPeriod = period(rule.anchor(), rule.frequency(), rule.nextPeriod());
         var occurrence = chores.insertOccurrence(rule.choreId(), instant(localPeriod.plusDays(rule.dueOffsetDays()), zone),
                 assignee, rule.nextStart());
-        occurrence.ifPresent(id -> notifications.queueAssignment(id, assignee, 0));
         configure(rule.choreId(), rule.frequency(), rule.anchor(), zone, rule.nextPeriod() + 1,
                 (rule.nextMember() + 1) % active.size(), rule.dueOffsetDays(), active);
         return occurrence.isPresent();

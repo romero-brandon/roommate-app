@@ -23,15 +23,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class CurrentHouseholdService {
     private final CurrentHouseholdRepository chores;
     private final RotationService rotation;
-    private final ChoreNotifications notifications;
     private final ChoreRequests requests;
     private final Clock clock;
 
     public CurrentHouseholdService(CurrentHouseholdRepository chores, RotationService rotation,
-                                   ChoreNotifications notifications, ChoreRequests requests, Clock clock) {
+                                   ChoreRequests requests, Clock clock) {
         this.chores = chores;
         this.rotation = rotation;
-        this.notifications = notifications;
         this.requests = requests;
         this.clock = clock;
     }
@@ -81,8 +79,7 @@ public class CurrentHouseholdService {
 
         UUID choreId = chores.insertChore(scope.householdId(), userId, name, request.description());
         Instant firstPeriod = members.isEmpty() ? null : due;
-        UUID occurrenceId = chores.insertOccurrence(choreId, due, assignee, firstPeriod).orElseThrow();
-        notifications.queueAssignment(occurrenceId, assignee, 0);
+        chores.insertOccurrence(choreId, due, assignee, firstPeriod).orElseThrow();
         if (!members.isEmpty()) {
             rotation.configure(choreId, frequency, request.dueDate(), scope.zone(), 1, 1 % members.size(), 0, members);
         }
@@ -126,7 +123,6 @@ public class CurrentHouseholdService {
         requireAssignee(scope, request.assigneeId());
         if (!Objects.equals(occurrence.assigneeId(), request.assigneeId())) {
             chores.assign(id, request.assigneeId());
-            notifications.queueAssignment(id, request.assigneeId(), occurrence.dueVersion() + 1);
         }
         return occurrence(scope, id).view(clock.instant());
     }

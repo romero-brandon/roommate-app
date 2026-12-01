@@ -2,9 +2,6 @@ package com.roommate.backend.household.chore;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
-import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
-import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -34,11 +31,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.client.RestClient;
 import org.springframework.web.context.WebApplicationContext;
 
 @SpringBootTest
@@ -57,7 +52,6 @@ class ChoreWorkflowTests {
 
     @Autowired private CurrentHouseholdService service;
     @Autowired private RotationService rotation;
-    @Autowired private ChoreNotifications notifications;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private PasswordEncoder encoder;
     @Autowired private WebApplicationContext web;
@@ -96,10 +90,6 @@ class ChoreWorkflowTests {
         service.complete(maya, scope, first.occurrenceId(), first.version());
         assertEquals(List.of("COMPLETED", "OPEN", "OPEN"),
                 service.getChores(owner, scope, false).stream().map(ChoreResponse::status).toList());
-        assertEquals(3, jdbc.queryForObject("""
-                SELECT count(*) FROM chore_email_job j JOIN app_chore_occurrence o ON o.id = j.occurrence_id
-                WHERE j.kind = 'ASSIGNMENT' AND o.chore_id = ?
-                """, Integer.class, chore));
     }
 
     @Test
@@ -198,19 +188,6 @@ class ChoreWorkflowTests {
     }
 
     @Test
-    void sec3QueuesEachReminderOnceAndSkipsCompletedChores() {
-        UUID chore = recurringChore();
-        Instant beforeDue = Instant.parse("2026-11-21T12:00:00Z");
-        notifications.queueReminders(beforeDue);
-        notifications.queueReminders(beforeDue);
-        assertEquals(1, reminderCount(chore));
-        var first = service.getChores(owner, household.toString(), false).getFirst();
-        service.complete(maya, household.toString(), first.occurrenceId(), first.version());
-        notifications.queueReminders(Instant.parse("2026-11-22T00:00:00Z"));
-        assertEquals(1, reminderCount(chore));
-    }
-
-    @Test
     void replaysCreateAndCompleteRequestsWithoutRepeatingTheirWrites() {
         String scope = household.toString();
         var input = new CreateChoreRequest("Vacuum", null, FIRST_DUE, maya);
@@ -225,50 +202,6 @@ class ChoreWorkflowTests {
         assertEquals(HttpStatus.CONFLICT, assertThrows(ApiException.class,
                 () -> service.complete(maya, scope, id, completed.version(), "complete-1")).getStatus());
         assertEquals(1, service.history(owner, scope).size());
-    }
-
-    @Test
-    void ch9DispatchesCurrentAssignmentOnceAndSuppressesWorkForCompletedChores() {
-        String scope = household.toString();
-        UUID firstChore = service.createChore(owner, scope, new CreateChoreRequest("Vacuum", null, FIRST_DUE, maya));
-        UUID secondChore = service.createChore(owner, scope, new CreateChoreRequest("Dust", null, FIRST_DUE, maya));
-        var tasks = service.getChores(owner, scope, false);
-        var completed = tasks.stream().filter(task -> task.id().equals(secondChore)).findFirst().orElseThrow();
-        service.complete(maya, scope, completed.occurrenceId(), completed.version());
-        jdbc.update("""
-                UPDATE chore_email_job j SET available_at = ?
-                FROM app_chore_occurrence o WHERE j.occurrence_id = o.id AND o.chore_id IN (?, ?)
-                """, NOW.atOffset(ZoneOffset.UTC), firstChore, secondChore);
-
-        String endpoint = "https://email.example.test/send";
-        var builder = RestClient.builder();
-        var server = MockRestServiceServer.bindTo(builder).build();
-        UUID deliveryId = jdbc.queryForObject("""
-                SELECT j.id FROM chore_email_job j JOIN app_chore_occurrence o ON o.id = j.occurrence_id
-                WHERE o.chore_id = ?
-                """, UUID.class, firstChore);
-        server.expect(requestTo(endpoint)).andExpect(header("Idempotency-Key", deliveryId.toString()))
-                .andRespond(withSuccess());
-        var dispatcher = new ChoreEmailDispatcher(notifications, Clock.fixed(NOW, ZoneOffset.UTC),
-                endpoint, "", builder.build());
-
-        dispatcher.dispatch();
-        dispatcher.dispatch();
-
-        server.verify();
-        assertEquals(Boolean.TRUE, jdbc.queryForObject(
-                "SELECT delivered_at IS NOT NULL FROM chore_email_job WHERE id = ?", Boolean.class, deliveryId));
-        assertEquals(Boolean.TRUE, jdbc.queryForObject("""
-                SELECT j.suppressed_at IS NOT NULL FROM chore_email_job j
-                JOIN app_chore_occurrence o ON o.id = j.occurrence_id WHERE o.chore_id = ?
-                """, Boolean.class, secondChore));
-    }
-
-    private int reminderCount(UUID chore) {
-        return jdbc.queryForObject("""
-                SELECT count(*) FROM chore_email_job j JOIN app_chore_occurrence o ON o.id = j.occurrence_id
-                WHERE o.chore_id = ? AND j.kind <> 'ASSIGNMENT'
-                """, Integer.class, chore);
     }
 
     private UUID recurringChore() {

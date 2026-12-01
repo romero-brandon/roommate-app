@@ -37,9 +37,6 @@ class CurrentHouseholdServiceTests {
     private RotationService rotation;
 
     @Mock
-    private ChoreNotifications notifications;
-
-    @Mock
     private ChoreRequests requests;
 
     private CurrentHouseholdService service;
@@ -47,7 +44,7 @@ class CurrentHouseholdServiceTests {
     @BeforeEach
     void setUp() {
         var clock = Clock.fixed(Instant.parse("2026-11-20T00:00:00Z"), ZoneOffset.UTC);
-        service = new CurrentHouseholdService(repository, rotation, notifications, requests, clock);
+        service = new CurrentHouseholdService(repository, rotation, requests, clock);
     }
 
     @Test
@@ -72,10 +69,9 @@ class CurrentHouseholdServiceTests {
 
         assertEquals(choreId, service.createChore(userId, request));
 
-        var order = inOrder(repository, notifications);
+        var order = inOrder(repository);
         order.verify(repository).insertChore(householdId, userId, request.name(), request.description());
         order.verify(repository).insertOccurrence(choreId, dueInstant, assignee, null);
-        order.verify(notifications).queueAssignment(occurrenceId, assignee, 0);
     }
 
     @Test
@@ -98,7 +94,7 @@ class CurrentHouseholdServiceTests {
         when(repository.findCurrentHouseholdId(userId)).thenReturn(Optional.of(householdId));
         when(repository.findScope(householdId, userId)).thenReturn(Optional.of(new ChoreScope(householdId, ZoneOffset.UTC, "member")));
         var occurrence = new CurrentHouseholdRepository.Occurrence(UUID.randomUUID(), UUID.randomUUID(),
-                null, "Vacuum", null, null, null, null, null, null, 0, 0, RecurrenceFrequency.NONE, false, false);
+                null, "Vacuum", null, null, null, null, null, null, 0, RecurrenceFrequency.NONE, false, false);
         when(repository.findChores(householdId, null)).thenReturn(List.of(occurrence));
 
         assertEquals(List.of(occurrence.view(Instant.parse("2026-11-20T00:00:00Z"))), service.getChores(userId));

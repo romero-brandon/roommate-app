@@ -133,13 +133,6 @@ backend running so it can generate later occurrences. A paused rotation can be
 resumed from the chore list by selecting a new order, next member, and future
 start time.
 
-The backend queues assignment and reminder emails in PostgreSQL. To enable
-delivery, start the backend with `APP_CHORES_EMAIL_ENDPOINT` set to the URL of
-your email relay. The relay accepts a JSON POST with `to`, `subject`, and `text`
-and returns a 2xx status when it accepts the message. It should deduplicate
-retries using the `Idempotency-Key` request header. Set
-`APP_CHORES_EMAIL_TOKEN` if the relay requires a bearer token.
-
 ## About file structure:
 Looks a lot scarier than it actually is, a lot of these files don't get changed heavily. 
 
