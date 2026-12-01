@@ -68,6 +68,9 @@ export default function HouseholdHome() {
                 <button type="button" onClick={() => navigate(`/household/${household.id}/chores`)}>
                     View chores
                 </button>
+                <button type="button" onClick={() => navigate('message-board')}>
+                    Message Board
+                </button>
                 {household.role === 'owner' && (
                     <button type="button" onClick={() => navigate('settings')}>
                         Household Settings
