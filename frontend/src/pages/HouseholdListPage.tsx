@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
+import PlannerPage from '../PlannerPage';
 import { request } from '../api';
 
 type HouseholdSummary = {
@@ -43,26 +44,29 @@ export default function HouseholdListPage() {
     }, []);
 
     return (
-        <main style={{ padding: 24 }}>
-            <h1>My Households</h1>
-            {loading && <p role="status">Loading households...</p>}
-            {!loading && error && <p role="alert" style={{ color: 'red' }}>{error}</p>}
+        <PlannerPage title="My households" back={{ to: '/home', label: 'Back to home' }}
+            actions={<>
+                <Link className="planner-secondary" to="/household/join">Join a household</Link>
+                <Link className="planner-primary" to="/household/create">Create a household</Link>
+            </>}>
+            {loading && <p className="planner-empty" role="status">Loading households…</p>}
+            {!loading && error && <p className="planner-error" role="alert">{error}</p>}
             {!loading && !error && (
                 households.length === 0 ? (
-                    <p>You aren't part of any households yet.</p>
+                    <p className="planner-empty">You haven’t joined a household yet.</p>
                 ) : (
-                    <ul>
+                    <ul className="planner-links" role="list" aria-label="Households">
                         {households.map(household => (
                             <li key={household.id}>
-                                <h2>
-                                    <Link to={`/household/${household.id}`}>{household.name}</Link>
-                                </h2>
-                                <p>Role: {roleLabels[household.role] ?? household.role}</p>
+                                <Link className="planner-row-link" to={`/household/${household.id}`}>
+                                    <span className="planner-row-title">{household.name}</span>
+                                    <span className="planner-note">{roleLabels[household.role] ?? household.role}</span>
+                                </Link>
                             </li>
                         ))}
                     </ul>
                 )
             )}
-        </main>
+        </PlannerPage>
     );
 }

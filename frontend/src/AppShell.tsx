@@ -1,18 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Outlet, useNavigate } from 'react-router';
 import { useAuth } from './auth';
 import { clearCurrentHousehold, loadCurrentHousehold, type CurrentHousehold } from './currentHousehold';
 import './AppShell.css';
-
-export function PersonIcon() {
-    return (
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor"
-            strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
-            <circle cx="12" cy="8.5" r="3.5" />
-            <path d="M5 20c1.2-3.6 3.8-5.5 7-5.5s5.8 1.9 7 5.5" />
-        </svg>
-    );
-}
 
 export default function AppShell() {
     const { user, logout } = useAuth();
@@ -20,17 +10,14 @@ export default function AppShell() {
     const [sidebarOpen, setSidebarOpen] = useState(false);
     const [currentHousehold, setCurrentHousehold] = useState<CurrentHousehold | null>(null);
 
+    const sidebar = useRef<HTMLDialogElement>(null);
+
     useEffect(() => {
-        if (!sidebarOpen) {
-            return;
+        if (sidebarOpen) {
+            sidebar.current?.showModal();
+        } else {
+            sidebar.current?.close();
         }
-        function handleKeyDown(event: KeyboardEvent) {
-            if (event.key === 'Escape') {
-                setSidebarOpen(false);
-            }
-        }
-        window.addEventListener('keydown', handleKeyDown);
-        return () => window.removeEventListener('keydown', handleKeyDown);
     }, [sidebarOpen]);
 
     function openSidebar() {
@@ -62,51 +49,34 @@ export default function AppShell() {
         navigate('/login', { replace: true });
     }
 
-    let householdLabel = 'No household selected';
-    if (currentHousehold) {
-        householdLabel = currentHousehold.name;
-    }
-
     return (
         <div className="app-shell">
-            <button type="button" className="account-button" aria-label="Open account menu" onClick={openSidebar}>
-                <PersonIcon />
-            </button>
-
+            <button type="button" className="account-button" aria-haspopup="dialog" aria-expanded={sidebarOpen}
+                onClick={openSidebar}>Account</button>
             <Outlet />
 
-            {sidebarOpen && (
-                <>
-                    <div className="sidebar-backdrop" onClick={closeSidebar} />
-                    <aside className="account-sidebar" role="dialog" aria-modal="true" aria-label="Your account">
-                        <div className="sidebar-header">
-                            <button type="button" className="sidebar-close" onClick={closeSidebar}>
-                                Close <span aria-hidden="true">×</span>
-                            </button>
+            <dialog ref={sidebar} className="account-sidebar" aria-labelledby="account-heading"
+                onCancel={event => { event.preventDefault(); closeSidebar(); }}
+                onClick={event => { if (event.target === event.currentTarget) closeSidebar(); }}>
+                <div className="sidebar-content">
+                    <header className="sidebar-header">
+                        <h2 id="account-heading">Your account</h2>
+                        <button type="button" className="sidebar-close" onClick={closeSidebar}>Close</button>
+                    </header>
+                    <nav className="sidebar-nav" aria-label="Account navigation">
+                        <button type="button" className="sidebar-link" onClick={() => goTo('/home')}>Home</button>
+                        <button type="button" className="sidebar-link" onClick={() => goTo('/households')}>My households</button>
+                        <button type="button" className="sidebar-link" onClick={goToChores}>Chores list</button>
+                    </nav>
+                    <footer className="sidebar-footer">
+                        <div>
+                            <strong>{user?.username}</strong>
+                            <p>{currentHousehold?.name ?? 'No household selected'}</p>
                         </div>
-
-                        <nav className="sidebar-nav">
-                            <button type="button" className="sidebar-link" onClick={() => goTo('/households')}>
-                                My Households
-                            </button>
-                            <button type="button" className="sidebar-link" onClick={goToChores}>
-                                Chores List
-                            </button>
-                        </nav>
-
-                        <div className="sidebar-footer">
-                            <p className="sidebar-household">{householdLabel}</p>
-                            <div className="sidebar-user">
-                                <span className="avatar"><PersonIcon /></span>
-                                <span className="sidebar-username">{user?.username}</span>
-                                <button type="button" className="logout-button" onClick={handleLogout}>
-                                    Logout
-                                </button>
-                            </div>
-                        </div>
-                    </aside>
-                </>
-            )}
+                        <button type="button" className="logout-button" onClick={handleLogout}>Log out</button>
+                    </footer>
+                </div>
+            </dialog>
         </div>
     );
 }

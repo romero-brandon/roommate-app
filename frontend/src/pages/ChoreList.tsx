@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
+import PlannerPage from "../PlannerPage";
 import { request } from "../api";
 import { useAuth } from "../auth";
 import {
@@ -13,8 +14,10 @@ type Action = "edit" | "assignment" | "rotation";
 type View = "pending" | "completed" | "canceled" | "history";
 type Panel = { action: Action; chore: Occurrence };
 
-const statusLabels = {
-  OPEN: "Open", OVERDUE: "Overdue", UNASSIGNED: "Unassigned", COMPLETED: "✓ Completed", CANCELED: "Canceled",
+const emptyMessages = {
+  pending: { all: "No pending chores for this household.", mine: "No pending chores are assigned to you." },
+  completed: { all: "No chores have been completed yet.", mine: "None of your assigned chores have been completed." },
+  canceled: { all: "No chores have been canceled.", mine: "None of your assigned chores have been canceled." },
 };
 
 export default function ChoreList() {
@@ -81,123 +84,171 @@ export default function ChoreList() {
   });
   const zone = options?.timeZone ?? "UTC";
 
+  const emptyMessage = view === "history"
+    ? "Completed chores and undone completions will appear here."
+    : view === "pending" && !mine && chores.length === 0
+      ? "No chores have been added to this household yet."
+      : emptyMessages[view][mine ? "mine" : "all"];
+
   return (
-    <main className="chore-page">
-      {householdId && <Link to={`/household/${householdId}`}>Back to household</Link>}
-      <h1>Household chores</h1>
-      <div className="chore-actions">
-        {options?.canManage && <Link to={`${page}/create`}>Create chore</Link>}
-        <label>
-          View{" "}
-          <select value={view} onChange={(event) => {
-            setLoading(true);
-            setError("");
-            setPanel(undefined);
-            setView(event.target.value as View);
-          }}>
-            <option value="pending">Pending chores</option>
-            <option value="completed">Completed chores</option>
-            <option value="canceled">Canceled chores</option>
-            <option value="history">History</option>
-          </select>
-        </label>
-        {view !== "history" && (
-          <label>
-            <input type="checkbox" checked={mine} onChange={(event) => {
+    <PlannerPage title="Household chores"
+      back={householdId ? { to: `/household/${householdId}`, label: "Back to household" } : { to: "/home", label: "Back to home" }}
+      actions={options?.canManage && <Link className="planner-primary" to={`${page}/create`}>Create chore</Link>}>
+      <div className="planner-toolbar">
+        <div className="planner-filters">
+          <label className="planner-filter">
+            View
+            <select value={view} onChange={(event) => {
               setLoading(true);
               setError("");
               setPanel(undefined);
-              setMine(event.target.checked);
-            }} />
-            My chores
+              setView(event.target.value as View);
+            }}>
+              <option value="pending">Pending chores</option>
+              <option value="completed">Completed chores</option>
+              <option value="canceled">Canceled chores</option>
+              <option value="history">History</option>
+            </select>
           </label>
-        )}
+          {view !== "history" && (
+            <label className="planner-filter planner-mine">
+              <input type="checkbox" checked={mine} onChange={(event) => {
+                setLoading(true);
+                setError("");
+                setPanel(undefined);
+                setMine(event.target.checked);
+              }} />
+              My chores
+            </label>
+          )}
+        </div>
+        <p className="planner-zone">Times in {zone.replaceAll("_", " ")}</p>
       </div>
-      {error && <p role="alert">{error}</p>}
-      {loading && <p role="status">Loading…</p>}
-      {!loading && !error && view !== "history" && visible.length === 0 && <p>No chores in this view.</p>}
-      {!loading && !error && view === "history" && history.length === 0 && <p>No completion history yet.</p>}
-      {!loading && view === "history" && (
-        <ol className="chore-items">
+      {error && <p className="planner-error" role="alert">{error}</p>}
+      {loading && <p className="planner-empty" role="status">Loading {view === "history" ? "history" : "chores"}…</p>}
+      {!loading && !error && (view === "history" ? history.length === 0 : visible.length === 0) && (
+        <p className="planner-empty" role="status">{emptyMessage}</p>
+      )}
+      {!loading && view === "history" && history.length > 0 && (
+        <ol className="planner-history" role="list" aria-label="Chore history">
           {history.map((item) => (
-            <li key={item.id} className="chore-item">
-              <h2>{item.choreName}</h2>
-              <p>{item.kind === "UNDO" ? "Completion undone" : "Completed"} by {item.actorName ?? "Unknown"}</p>
-              <p>Assigned to {item.assigneeName ?? "Unassigned"} · {displayTime(item.occurredAt, zone)}</p>
-              {item.undone && <p>Undone</p>}
-              {item.canceled && <p>Canceled</p>}
+            <li key={item.id} className="planner-event">
+              <time className="planner-event-time" dateTime={item.occurredAt}>{displayTime(item.occurredAt, zone)}</time>
+              <div>
+                <h2>{item.choreName}</h2>
+                <p>
+                  {item.kind === "UNDO" ? "Completion undone" : "Completed"} by <strong>{item.actorName ?? "Unknown user"}</strong>
+                </p>
+                <p className="planner-meta">
+                  {item.assigneeName ? `Assigned to ${item.assigneeName}` : "Unassigned"}
+                  {item.undone && " · Undone"}
+                  {item.canceled && " · Canceled"}
+                </p>
+              </div>
             </li>
           ))}
         </ol>
       )}
-      {!loading && view !== "history" && (
-        <ul className="chore-items">
-          {visible.map((chore) => {
-            const isManager = options?.canManage === true;
-            const isAssignee = chore.assigneeId === user?.id;
-            const canEdit = isManager || isAssignee || chore.creatorId === user?.id;
-            const canComplete = chore.assigneeId !== null && (isManager || isAssignee);
-            const unfinished = chore.status !== "COMPLETED" && chore.status !== "CANCELED";
-            const path = `/occurrences/${chore.occurrenceId}`;
-            const version = { version: chore.version };
-            return (
-              <li key={chore.occurrenceId} className="chore-item" data-status={chore.status}>
-                <h2>{chore.name}</h2>
-                {chore.description && <p>{chore.description}</p>}
-                <p>{statusLabels[chore.status]} · {chore.assigneeName ?? "No assignee"}</p>
-                {chore.dueDate && <p>Due {displayTime(chore.dueDate, zone)} ({zone})</p>}
-                {chore.recurrence !== "NONE" && (
-                  <p>{frequencies.find(([value]) => value === chore.recurrence)?.[1]}
-                    {chore.rotationPaused && " · Rotation paused"}
-                  </p>
-                )}
-                <div className="chore-actions">
-                  {unfinished && canComplete && (
-                    <button disabled={saving} onClick={() => void mutate(`${path}/complete`, "POST", version)}>
-                      Complete
-                    </button>
+      {!loading && view !== "history" && visible.length > 0 && (
+        <>
+          <div className="planner-columns" aria-hidden="true">
+            <span>Chore</span><span>Assigned to</span><span>Due</span><span>Actions</span>
+          </div>
+          <ul className="planner-list" role="list" aria-label="Chores">
+            {visible.map((chore) => {
+              const isManager = options?.canManage === true;
+              const isAssignee = chore.assigneeId === user?.id;
+              const canEdit = isManager || isAssignee || chore.creatorId === user?.id;
+              const canComplete = chore.assigneeId !== null && (isManager || isAssignee);
+              const unfinished = chore.status !== "COMPLETED" && chore.status !== "CANCELED";
+              const path = `/occurrences/${chore.occurrenceId}`;
+              const version = { version: chore.version };
+              const canCancelOccurrence = chore.status !== "CANCELED" && canEdit;
+              const canSetRotation = isManager && chore.status !== "CANCELED" && !chore.seriesCanceled;
+              const canCancelSeries = isManager && chore.recurrence !== "NONE";
+              const hasMoreActions = (unfinished && (canEdit || isManager))
+                || canCancelOccurrence || canSetRotation || canCancelSeries;
+              return (
+                <li key={chore.occurrenceId} className="planner-row">
+                  <div className="planner-chore">
+                    <h2>{chore.name}</h2>
+                    {chore.description && <p className="planner-description">{chore.description}</p>}
+                    {chore.recurrence !== "NONE" && (
+                      <p className="planner-meta">{frequencies.find(([value]) => value === chore.recurrence)?.[1]}
+                        {chore.rotationPaused && " · Rotation paused"}
+                      </p>
+                    )}
+                  </div>
+                  <div className="planner-assignee">
+                    <span className="planner-cell-label">Assigned to</span>
+                    {isAssignee ? <strong>You</strong> : chore.assigneeName ?? "Unassigned"}
+                  </div>
+                  <div className="planner-due">
+                    <span className="planner-cell-label">Due</span>
+                    {chore.dueDate
+                      ? <time dateTime={chore.dueDate}>{displayTime(chore.dueDate, zone)}</time>
+                      : <span className="planner-meta">No due date</span>}
+                    {chore.status === "OVERDUE" && <strong className="planner-overdue">Overdue</strong>}
+                  </div>
+                  <div className="planner-action-cell">
+                    {unfinished && canComplete && (
+                      <button className="planner-primary" disabled={saving}
+                        onClick={() => void mutate(`${path}/complete`, "POST", version)}>
+                        Complete
+                      </button>
+                    )}
+                    {canComplete && chore.undoAvailable && (
+                      <button className="planner-secondary" disabled={saving}
+                        onClick={() => void mutate(`${path}/undo`, "POST", version)}>
+                        Undo completion
+                      </button>
+                    )}
+                    {hasMoreActions && (
+                      <details className="planner-more">
+                        <summary aria-label={`More actions for ${chore.name}`}>More</summary>
+                        <div className="planner-more-actions">
+                          {unfinished && canEdit && (
+                            <button disabled={saving} onClick={() => setPanel({ action: "edit", chore })}>Edit</button>
+                          )}
+                          {unfinished && isManager && (
+                            <button disabled={saving} onClick={() => setPanel({ action: "assignment", chore })}>Assign</button>
+                          )}
+                          {canSetRotation && (
+                            <button disabled={saving} onClick={() => setPanel({ action: "rotation", chore })}>
+                              {chore.rotationPaused ? "Resume rotation" : "Set recurrence"}
+                            </button>
+                          )}
+                          {canCancelOccurrence && (
+                            <button disabled={saving} onClick={() => {
+                              if (window.confirm(`Cancel this occurrence of “${chore.name}”?`)) {
+                                void mutate(`${path}/cancel`, "POST", version);
+                              }
+                            }}>Cancel occurrence</button>
+                          )}
+                          {canCancelSeries && (
+                            <button disabled={saving} onClick={() => {
+                              if (window.confirm(`Cancel the “${chore.name}” series and all unfinished occurrences?`)) {
+                                void mutate(`/chores/${chore.id}/cancel`, "POST");
+                              }
+                            }}>Cancel series</button>
+                          )}
+                        </div>
+                      </details>
+                    )}
+                  </div>
+                  {options && panel?.chore.occurrenceId === chore.occurrenceId && (
+                    <div className="planner-editor">
+                      <ChoreActionForm key={panel.action} panel={panel} options={options} saving={saving}
+                        dismiss={() => setPanel(undefined)} mutate={mutate} />
+                    </div>
                   )}
-                  {canComplete && chore.undoAvailable && (
-                    <button disabled={saving} onClick={() => void mutate(`${path}/undo`, "POST", version)}>
-                      Undo completion
-                    </button>
-                  )}
-                  {unfinished && canEdit && (
-                    <button disabled={saving} onClick={() => setPanel({ action: "edit", chore })}>Edit</button>
-                  )}
-                  {unfinished && isManager && (
-                    <button disabled={saving} onClick={() => setPanel({ action: "assignment", chore })}>Assign</button>
-                  )}
-                  {chore.status !== "CANCELED" && canEdit && (
-                    <button disabled={saving} onClick={() => {
-                      if (window.confirm(`Cancel this occurrence of “${chore.name}”?`)) {
-                        void mutate(`${path}/cancel`, "POST", version);
-                      }
-                    }}>Cancel occurrence</button>
-                  )}
-                  {isManager && chore.status !== "CANCELED" && !chore.seriesCanceled && (
-                    <button disabled={saving} onClick={() => setPanel({ action: "rotation", chore })}>
-                      {chore.rotationPaused ? "Resume rotation" : "Set recurrence"}
-                    </button>
-                  )}
-                  {isManager && chore.recurrence !== "NONE" && (
-                    <button disabled={saving} onClick={() => {
-                      if (window.confirm(`Cancel the “${chore.name}” series and all unfinished occurrences?`)) {
-                        void mutate(`/chores/${chore.id}/cancel`, "POST");
-                      }
-                    }}>Cancel series</button>
-                  )}
-                </div>
-                {options && panel?.chore.occurrenceId === chore.occurrenceId && (
-                  <ChoreActionForm key={panel.action} panel={panel} options={options} saving={saving}
-                    dismiss={() => setPanel(undefined)} mutate={mutate} />
-                )}
-              </li>
-            );
-          })}
-        </ul>
+                </li>
+              );
+            })}
+          </ul>
+        </>
       )}
-    </main>
+    </PlannerPage>
   );
 }
 

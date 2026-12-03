@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
+import PlannerPage from "../PlannerPage";
 import { request } from "../api";
 import { chorePaths, frequencies, useChoreRequestKey, type ChoreOptions, type Frequency } from "../chores";
 import RotationMembers from "./RotationMembers";
@@ -53,28 +54,26 @@ export default function ChoreCreation() {
   }
 
   return (
-    <main className="chore-page">
-      <Link to={page}>Back to chores</Link>
-      <h1>New chore</h1>
-      {error && <p role="alert">{error}</p>}
-      {!options && !error && <p role="status">Loading household…</p>}
-      {options && !options.canManage && <p>Only household owners and administrators can create chores.</p>}
+    <PlannerPage title="New chore" narrow back={{ to: page, label: "Back to chores" }}>
+      {error && <p role="alert" className="planner-error">{error}</p>}
+      {!options && !error && <p role="status" className="planner-empty">Loading household…</p>}
+      {options && !options.canManage && <p className="planner-empty">Only household owners and administrators can create chores.</p>}
       {options?.canManage && (
-        <form className="chore-form" onSubmit={submit}>
-          <label>Name<input name="name" required minLength={2} maxLength={60} /></label>
-          <label>Description<textarea name="description" maxLength={500} /></label>
-          <label>
+        <form className="planner-form" onSubmit={submit}>
+          <label className="planner-field">Name<input name="name" required minLength={2} maxLength={60} /></label>
+          <label className="planner-field">Description<textarea name="description" maxLength={500} /></label>
+          <label className="planner-field">
             {frequency === "NONE" ? "Due date" : "First due date"} ({options.timeZone})
             <input name="dueDate" type="datetime-local" required={frequency !== "NONE"} />
           </label>
-          <label>
+          <label className="planner-field">
             Repeats
             <select value={frequency} onChange={(event) => setFrequency(event.target.value as Frequency)}>
               {frequencies.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
           </label>
           {frequency === "NONE" ? (
-            <label>
+            <label className="planner-field">
               Assignee
               <select name="assignee" defaultValue="">
                 <option value="">Unassigned</option>
@@ -84,11 +83,11 @@ export default function ChoreCreation() {
               </select>
             </label>
           ) : <RotationMembers members={options.members} selected={members} onChange={setMembers} />}
-          <button type="submit" disabled={saving || (frequency !== "NONE" && members.length === 0)}>
+          <button className="planner-primary" type="submit" disabled={saving || (frequency !== "NONE" && members.length === 0)}>
             {saving ? "Saving…" : "Save chore"}
           </button>
         </form>
       )}
-    </main>
+    </PlannerPage>
   );
 }

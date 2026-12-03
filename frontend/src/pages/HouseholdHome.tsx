@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Outlet, useNavigate, useOutletContext, useParams } from 'react-router';
+import { Link, Outlet, useOutletContext, useParams } from 'react-router';
+import PlannerPage from '../PlannerPage';
 import { request } from '../api';
 import { saveCurrentHousehold } from '../currentHousehold';
 
@@ -40,17 +41,12 @@ function HouseholdLoader({ householdId }: { householdId: string }) {
     }, [householdId]);
 
     if (!household) {
-        if (error) {
-            return (
-                <main className="page">
-                    <p role="alert" className="error-text">{error}</p>
-                </main>
-            );
-        }
         return (
-            <main className="page">
-                <p>Loading…</p>
-            </main>
+            <PlannerPage title="Household" back={{ to: '/households', label: 'Back to households' }}>
+                {error
+                    ? <p role="alert" className="planner-error">{error}</p>
+                    : <p role="status" className="planner-empty">Loading household…</p>}
+            </PlannerPage>
         );
     }
 
@@ -59,24 +55,31 @@ function HouseholdLoader({ householdId }: { householdId: string }) {
 
 export default function HouseholdHome() {
     const household = useOutletContext<HouseholdSummary>();
-    const navigate = useNavigate();
 
     return (
-        <main className="page">
-            <h1 className="page-greeting">Welcome to {household.name}</h1>
-            <div className="household-actions">
-                <button type="button" onClick={() => navigate(`/household/${household.id}/chores`)}>
-                    View chores
-                </button>
-                <button type="button" onClick={() => navigate('message-board')}>
-                    Message Board
-                </button>
+        <PlannerPage title={household.name} back={{ to: '/households', label: 'Back to households' }}>
+            <ul className="planner-links" role="list" aria-label="Household tools">
+                <li>
+                    <Link className="planner-row-link" to={`/household/${household.id}/chores`}>
+                        <span className="planner-row-title">Chores</span>
+                        <span className="planner-note">See assignments and what’s due.</span>
+                    </Link>
+                </li>
+                <li>
+                    <Link className="planner-row-link" to="message-board">
+                        <span className="planner-row-title">Message board</span>
+                        <span className="planner-note">Share updates and away dates.</span>
+                    </Link>
+                </li>
                 {household.role === 'owner' && (
-                    <button type="button" onClick={() => navigate('settings')}>
-                        Household Settings
-                    </button>
+                    <li>
+                        <Link className="planner-row-link" to="settings">
+                            <span className="planner-row-title">Household settings</span>
+                            <span className="planner-note">Manage members and invite roommates.</span>
+                        </Link>
+                    </li>
                 )}
-            </div>
-        </main>
+            </ul>
+        </PlannerPage>
     );
 }

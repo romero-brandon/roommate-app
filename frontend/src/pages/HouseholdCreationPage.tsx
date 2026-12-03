@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
+import PlannerPage from '../PlannerPage';
 import { request } from '../api';
 
 type HouseholdView = {
@@ -56,11 +57,10 @@ export default function HouseholdCreationPage() {
     }
 
     return (
-        <main className="page">
-            <form className="name-form" onSubmit={handleSubmit}>
-                <label htmlFor="household-name" className="pill-label">Enter Household Name</label>
-
-                <div className="name-form-fields">
+        <PlannerPage title="Create a household" narrow back={{ to: '/home', label: 'Back to home' }}>
+            <form className="planner-form" onSubmit={handleSubmit}>
+                <div className="planner-field">
+                    <label htmlFor="household-name">Household name</label>
                     <input
                         id="household-name"
                         type="text"
@@ -70,14 +70,12 @@ export default function HouseholdCreationPage() {
                         disabled={submitting}
                         required
                     />
-
-                    {error && <p role="alert" className="error-text">{error}</p>}
-
-                    <button type="submit" disabled={submitting}>
-                        {buttonLabel}
-                    </button>
                 </div>
+                {error && <p role="alert" className="planner-error">{error}</p>}
+                <button className="planner-primary" type="submit" disabled={submitting}>
+                    {buttonLabel}
+                </button>
             </form>
-        </main>
+        </PlannerPage>
     );
 }
