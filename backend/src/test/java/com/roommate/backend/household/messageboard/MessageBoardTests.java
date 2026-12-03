@@ -7,10 +7,15 @@ import static org.springframework.security.test.web.servlet.setup.SecurityMockMv
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import com.jayway.jsonpath.JsonPath;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -114,6 +119,15 @@ class MessageBoardTests {
         publish(outsider, "Outsider post").andExpect(status().isNotFound());
         board(member).andExpect(jsonPath("$.data.items[*].body").value(contains("10")));
     }
+
+    @Test
+    void equalTimestampsAreOrderedByDescendingMessageId() throws Exception {
+        List<String> ids = List.of(seed(10).toString(), seed(10).toString(), seed(10).toString());
+        String[] expected = ids.stream().sorted(Comparator.reverseOrder()).toArray(String[]::new);
+        board(member).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[*].id").value(contains(expected)));
+    }
+
 
     private UUID createHome() {
         return jdbc.queryForObject("""

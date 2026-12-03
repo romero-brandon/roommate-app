@@ -56,6 +56,7 @@ public class MessageService {
         return new MessagePage(page, (last.pinned() ? "1" : "0") + "/" + last.createdAt() + "/" + last.id());
     }
 
+    //cursor used to load more messages if more than 50 messages exits. format is pinned/createdat/id (pinned = 1, unpinned = 0)
     record Cursor(boolean pinned, Instant createdAt, UUID id) {
         static Cursor parse(String token) {
             if (token == null) return null;
