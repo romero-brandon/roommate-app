@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { useNavigate, useOutletContext } from 'react-router';
+import { useOutletContext } from 'react-router';
+import PlannerPage from '../PlannerPage';
 import { request } from '../api';
 import type { HouseholdSummary } from './HouseholdHome';
 
@@ -16,7 +17,6 @@ type MessagePage = { items: Message[]; nextCursor: string | null };
 
 export default function MessageBoard() {
     const household = useOutletContext<HouseholdSummary>();
-    const navigate = useNavigate();
     const path = `/households/${household.id}/messages`;
     const canPin = household.role === 'owner' || household.role === 'admin';
     const [page, setPage] = useState<MessagePage | null>(null);
@@ -92,48 +92,56 @@ export default function MessageBoard() {
     }
 
     return (
-        <main className="page">
-            <h1 className="page-greeting">Message Board</h1>
-            <p>{household.name}</p>
-            <form onSubmit={post} style={{ display: 'grid', gap: 8, maxWidth: 560, marginBlock: 20 }}>
-                <label htmlFor="message-body">New message</label>
-                <textarea id="message-body" rows={3} required value={draft} disabled={busy} aria-describedby="message-length"
-                    onChange={event => setDraft(event.target.value)} />
-                <small id="message-length" className={length > 2000 ? 'error-text' : undefined}>
-                    {length} / 2,000 characters
-                </small>
-                <fieldset disabled={busy} style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
-                    <legend>Away dates (optional)</legend>
-                    <label>From <input type="date" value={awayStart} required={!!awayEnd}
-                        onChange={event => setAwayStart(event.target.value)} /></label>
-                    <label>Through <input type="date" value={awayEnd} required={!!awayStart} min={awayStart || undefined}
-                        onChange={event => setAwayEnd(event.target.value)} /></label>
-                </fieldset>
-                <button type="submit" disabled={busy || !page || length === 0 || length > 2000}>Post message</button>
-            </form>
-            {error && <p role="alert" className="error-text">{error}</p>}
-            {!page && !error && <p role="status">Loading messages…</p>}
-            {page?.items.length === 0 && <p>No messages yet.</p>}
-            {page?.items.map(message => (
-                <article key={message.id} style={{ borderTop: '1px solid var(--border)', paddingBlock: 12 }}>
-                    <strong>{message.authorName}</strong>{' · '}
-                    <time dateTime={message.createdAt}>
-                        {new Date(message.createdAt).toLocaleString(undefined, { timeZone: household.timeZone })}
-                    </time>
-                    {message.pinned && ' · Pinned'}
-                    {message.awayStart && <p>Away: {message.awayStart} – {message.awayEnd}</p>}
-                    <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{message.body}</p>
-                    {canPin && <button type="button" disabled={busy} onClick={() => togglePin(message)}>
-                        {message.pinned ? 'Unpin' : 'Pin'}
-                    </button>}
-                </article>
-            ))}
-            {page?.nextCursor && <button type="button" disabled={busy} onClick={loadMore}>Load more</button>}
-            <div className="household-actions">
-                <button type="button" onClick={() => navigate(`/household/${household.id}`)}>
-                    Back to household
-                </button>
+        <PlannerPage title="Message board" context={household.name}
+            back={{ to: `/household/${household.id}`, label: 'Back to household' }}>
+            {error && <p role="alert" className="planner-error">{error}</p>}
+            <div className="planner-split planner-board">
+                <section className="planner-section" aria-labelledby="compose-heading">
+                    <h2 id="compose-heading">New message</h2>
+                    <form onSubmit={post} className="planner-form">
+                        <textarea id="message-body" rows={4} required value={draft} disabled={busy}
+                            aria-labelledby="compose-heading" aria-describedby="message-length"
+                            onChange={event => setDraft(event.target.value)} />
+                        <small id="message-length" className={length > 2000 ? 'planner-error' : 'planner-note'}>
+                            {length} / 2,000 characters
+                        </small>
+                        <fieldset disabled={busy} className="planner-fields-inline">
+                            <legend>Away dates (optional)</legend>
+                            <label className="planner-field">From <input type="date" value={awayStart} required={!!awayEnd}
+                                onChange={event => setAwayStart(event.target.value)} /></label>
+                            <label className="planner-field">Through <input type="date" value={awayEnd} required={!!awayStart}
+                                min={awayStart || undefined} onChange={event => setAwayEnd(event.target.value)} /></label>
+                        </fieldset>
+                        <button className="planner-primary" type="submit" disabled={busy || !page || length === 0 || length > 2000}>
+                            Post message
+                        </button>
+                    </form>
+                </section>
+                <section className="planner-section" aria-labelledby="messages-heading">
+                    <h2 id="messages-heading">Messages</h2>
+                    {!page && !error && <p role="status">Loading messages…</p>}
+                    {page?.items.length === 0 && <p>No messages yet.</p>}
+                    {page?.items.map(message => (
+                        <article key={message.id} className="planner-message">
+                            <header className="planner-message-header">
+                                <strong>{message.authorName}</strong>
+                                <time dateTime={message.createdAt}>
+                                    {new Date(message.createdAt).toLocaleString(undefined, { timeZone: household.timeZone })}
+                                </time>
+                                {message.pinned && <span className="planner-note">Pinned</span>}
+                            </header>
+                            {message.awayStart && <p className="planner-note">Away from {message.awayStart} through {message.awayEnd}</p>}
+                            <p className="planner-message-body">{message.body}</p>
+                            {canPin && <button className="planner-secondary" type="button" disabled={busy} onClick={() => togglePin(message)}>
+                                {message.pinned ? 'Unpin' : 'Pin'}
+                            </button>}
+                        </article>
+                    ))}
+                    {page?.nextCursor && (
+                        <button className="planner-secondary" type="button" disabled={busy} onClick={loadMore}>Load more</button>
+                    )}
+                </section>
             </div>
-        </main>
+        </PlannerPage>
     );
 }

@@ -1,4 +1,4 @@
-.planner-page {
+:root {
   --planner-paper: #faf8f1;
   --planner-ink: #262921;
   --planner-muted: #55574c;
@@ -67,6 +67,10 @@
 .planner-page .planner-secondary { background: transparent; color: var(--planner-green); }
 .planner-page .planner-secondary:hover { background: #e8ece2; }
 .planner-page :focus-visible { outline: 2px solid var(--planner-green); outline-offset: 3px; }
+
+body {
+  background: var(--planner-paper);
+}
 
 .planner-page {
   min-height: 100svh;

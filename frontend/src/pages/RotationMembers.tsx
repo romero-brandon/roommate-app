@@ -23,18 +23,18 @@ export default function RotationMembers({ members, selected, onChange }: Props) 
             <li key={id}>
               {name}
               <div className="chore-actions">
-                <button type="button" disabled={index === 0} onClick={() => move(index, -1)}
+                <button className="planner-secondary" type="button" disabled={index === 0} onClick={() => move(index, -1)}
                   aria-label={`Move ${name} earlier`}>↑</button>
-                <button type="button" disabled={index === selected.length - 1} onClick={() => move(index, 1)}
+                <button className="planner-secondary" type="button" disabled={index === selected.length - 1} onClick={() => move(index, 1)}
                   aria-label={`Move ${name} later`}>↓</button>
-                <button type="button" onClick={() => onChange(selected.filter((item) => item !== id))}
+                <button className="planner-secondary" type="button" onClick={() => onChange(selected.filter((item) => item !== id))}
                   aria-label={`Remove ${name} from rotation`}>Remove</button>
               </div>
             </li>
           );
         })}
       </ol>
-      <label>
+      <label className="planner-field">
         Add a rotation member
         <select value="" onChange={(event) => onChange([...selected, event.target.value])}>
           <option value="" disabled>Choose a member</option>

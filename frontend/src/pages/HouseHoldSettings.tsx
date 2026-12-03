@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useOutletContext } from 'react-router';
+import PlannerPage from '../PlannerPage';
 import { request } from '../api';
 import type { HouseholdSummary } from './HouseholdHome';
 
@@ -56,18 +57,21 @@ function HouseholdMembers({ householdId }: { householdId: string }) {
     }
 
     return (
-        <section>
-            <h2>Household members</h2>
-            {error && <p role="alert">{error}</p>}
+        <section className="planner-section" aria-labelledby="members-heading">
+            <h2 id="members-heading">Household members</h2>
+            {error && <p className="planner-error" role="alert">{error}</p>}
             {!error && members === null && <p role="status">Loading members...</p>}
             {members?.length === 0 && <p>No active members.</p>}
             {members && members.length > 0 && (
-                <ul>
+                <ul className="planner-records" role="list">
                     {members.map(member => (
                         <li key={member.id}>
-                            {member.username} — {roleNames[member.role]}{' '}
+                            <div>
+                                <strong>{member.username}</strong>
+                                <span className="planner-note">{roleNames[member.role]}</span>
+                            </div>
                             {member.role !== 'owner' && (
-                                <button type="button" disabled={saving !== null} onClick={() => changeRole(member)}>
+                                <button className="planner-secondary" type="button" disabled={saving !== null} onClick={() => changeRole(member)}>
                                     {saving === member.id ? 'Saving…' : member.role === 'member'
                                         ? 'Promote to Administrator' : 'Demote to Member'}
                                 </button>
@@ -137,29 +141,32 @@ export default function HouseholdSettings() {
     }
 
     return (
-        <main style={{ padding: 24 }}>
-            <h1>Household Settings</h1>
-            <p>{household.name}</p>
-            <HouseholdMembers householdId={householdId} />
-            {error && <p role="alert" style={{ color: 'red' }}>{error}</p>}
-            <section style={{ marginTop: 24 }}>
-                <h2>Invite a roommate</h2>
-                <button type="button" onClick={handleCreateInvite} disabled={busy}>
-                    Create invite code
-                </button>
+        <PlannerPage title="Household settings" context={household.name}
+            back={{ to: `/household/${householdId}`, label: 'Back to household' }}>
+            <div className="planner-split">
+                <HouseholdMembers householdId={householdId} />
+                <section className="planner-section" aria-labelledby="invite-heading">
+                    <h2 id="invite-heading">Invite a roommate</h2>
+                    {error && <p role="alert" className="planner-error">{error}</p>}
+                    <button className="planner-primary" type="button" onClick={handleCreateInvite} disabled={busy}>
+                        Create invite code
+                    </button>
 
-                {invite && (
-                    <div style={{ marginTop: 12 }}>
-                        <p>Share this code. It won't be shown again.</p>
-                        <code style={{ fontSize: 18 }}>{invite.code}</code>
-                        <p>Expires {new Date(invite.expiresAt).toLocaleString()}</p>
-                        <button type="button" onClick={handleCopy}>{copied ? 'Copied' : 'Copy'}</button>
-                        <button type="button" onClick={handleRevokeInvite} disabled={busy}>
-                            Revoke
-                        </button>
-                    </div>
-                )}
-            </section>
-        </main>
+                    {invite && (
+                        <div className="planner-invite">
+                            <p>Share this code. It won't be shown again.</p>
+                            <code>{invite.code}</code>
+                            <p className="planner-note">Expires {new Date(invite.expiresAt).toLocaleString()}</p>
+                            <div className="planner-actions">
+                                <button className="planner-secondary" type="button" onClick={handleCopy}>{copied ? 'Copied' : 'Copy'}</button>
+                                <button className="planner-secondary" type="button" onClick={handleRevokeInvite} disabled={busy}>
+                                    Revoke
+                                </button>
+                            </div>
+                        </div>
+                    )}
+                </section>
+            </div>
+        </PlannerPage>
     );
 }

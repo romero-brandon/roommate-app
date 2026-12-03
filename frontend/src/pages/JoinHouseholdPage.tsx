@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
+import PlannerPage from '../PlannerPage';
 import { request } from '../api';
 
 type HouseholdSummary = {
@@ -49,11 +50,10 @@ export default function JoinHouseholdPage() {
     }
 
     return (
-        <main className="page">
-            <form className="name-form" onSubmit={handleSubmit}>
-                <label htmlFor="invite-code" className="pill-label">Enter Invite Code</label>
-
-                <div className="name-form-fields">
+        <PlannerPage title="Join a household" narrow back={{ to: '/home', label: 'Back to home' }}>
+            <form className="planner-form" onSubmit={handleSubmit}>
+                <div className="planner-field">
+                    <label htmlFor="invite-code">Invite code</label>
                     <input
                         id="invite-code"
                         type="text"
@@ -62,14 +62,12 @@ export default function JoinHouseholdPage() {
                         disabled={submitting}
                         required
                     />
-
-                    {error && <p role="alert" className="error-text">{error}</p>}
-
-                    <button type="submit" disabled={submitting}>
-                        {buttonLabel}
-                    </button>
                 </div>
+                {error && <p role="alert" className="planner-error">{error}</p>}
+                <button className="planner-primary" type="submit" disabled={submitting}>
+                    {buttonLabel}
+                </button>
             </form>
-        </main>
+        </PlannerPage>
     );
 }

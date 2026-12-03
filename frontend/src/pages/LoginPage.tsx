@@ -1,5 +1,6 @@
 import { useState, type SubmitEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
+import PlannerPage from '../PlannerPage'
 import { useAuth } from '../auth'
 
 export default function LoginPage() {
@@ -25,15 +26,20 @@ export default function LoginPage() {
   }
 
   return (
-    <main style={{ maxWidth: 360, margin: '48px auto' }}>
-      <h1>Log in</h1>
-      <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 12 }}>
-        <input type="email" placeholder="Email" value={email} onChange={e => setEmail(e.target.value)} required />
-        <input type="password" placeholder="Password" value={password} onChange={e => setPassword(e.target.value)} required />
-        {error && <p style={{ color: 'red' }}>{error}</p>}
-        <button disabled={submitting}>{submitting ? 'Logging in…' : 'Log in'}</button>
+    <PlannerPage title="Log in" context="Roommate" narrow>
+      <form onSubmit={handleSubmit} className="planner-form">
+        <label className="planner-field">
+          Email
+          <input type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} required />
+        </label>
+        <label className="planner-field">
+          Password
+          <input type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required />
+        </label>
+        {error && <p role="alert" className="planner-error">{error}</p>}
+        <button className="planner-primary" type="submit" disabled={submitting}>{submitting ? 'Logging in…' : 'Log in'}</button>
       </form>
-      <p>No account? <Link to="/register">Register</Link></p>
-    </main>
+      <p className="planner-form-footer">No account? <Link to="/register">Register</Link></p>
+    </PlannerPage>
   )
 }

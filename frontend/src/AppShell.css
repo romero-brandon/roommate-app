@@ -1,149 +1,75 @@
-.app-shell {
-  position: relative;
-  min-height: 100svh;
-}
+.app-shell { min-height: 100svh; }
 
 .account-button {
   position: fixed;
-  top: 20px;
-  right: 24px;
+  top: 1rem;
+  right: clamp(1rem, 2.25vw, 1.75rem);
   z-index: 10;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: var(--avatar-bg);
-  color: var(--avatar-fg);
 }
 
-.account-button:hover {
-  filter: brightness(0.95);
+.account-button, .sidebar-close, .logout-button {
+  min-height: 2.3rem;
+  padding: .3rem .65rem;
+  border: 1px solid var(--planner-green);
+  border-radius: .25rem;
+  background: var(--planner-paper);
+  color: var(--planner-green);
+  font: 650 .86rem/1.3 system-ui, sans-serif;
 }
 
-.sidebar-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 20;
-  background: rgba(20, 20, 20, 0.92);
-}
+:is(.account-button, .sidebar-close, .logout-button, .sidebar-link):hover { background: #e8ece2; }
+:is(.account-button, .account-sidebar button):focus-visible { outline: 2px solid var(--planner-green); outline-offset: 3px; }
 
 .account-sidebar {
   position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 30;
-  width: min(370px, 100%);
-  background: var(--bg);
-  display: flex;
-  flex-direction: column;
-  animation: slide-in 0.2s ease-out;
-}
-
-@keyframes slide-in {
-  from {
-    transform: translateX(100%);
-  }
-  to {
-    transform: translateX(0);
-  }
-}
-
-.sidebar-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  padding: 44px 26px 0;
-  margin-bottom: 72px;
-}
-
-.sidebar-header h2 {
+  inset: 0 0 0 auto;
+  width: min(23rem, 100%);
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  box-sizing: border-box;
   margin: 0;
-  font-size: 1.6rem;
-  font-weight: 400;
-}
-
-.sidebar-close {
-  background: none;
   padding: 0;
-  border-radius: 0;
-  font-size: 0.95rem;
-  color: var(--text-h);
+  border: 0;
+  border-left: 1px solid var(--planner-line);
+  background: var(--planner-paper);
+  color: var(--planner-ink);
+  font: .94rem/1.45 system-ui, sans-serif;
 }
 
-.sidebar-close:hover {
-  text-decoration: underline;
-}
+.account-sidebar::backdrop { background: #26292160; }
 
-.sidebar-nav {
+.sidebar-content {
   display: flex;
   flex-direction: column;
+  min-height: 100%;
+  box-sizing: border-box;
+  padding: 1.25rem;
 }
 
-.sidebar-link {
-  text-align: left;
-  border-radius: 0;
-  padding: 24px 26px;
-  font-size: 1.15rem;
-  background: var(--bg);
-  color: var(--text-h);
-}
-
-
-.sidebar-link:nth-child(odd) {
-  background: var(--row-gray);
-}
-
-.sidebar-link:hover {
-  background: var(--sage);
-}
-
-.sidebar-footer {
-  margin-top: auto;
-  padding: 0 16px 24px 30px;
-}
-
-.sidebar-household {
-  font-size: 1.15rem;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--border);
-  margin-bottom: 18px;
-}
-
-.sidebar-user {
+.sidebar-header, .sidebar-footer {
   display: flex;
   align-items: center;
-  gap: 16px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .65rem;
 }
 
-.sidebar-user .avatar {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: var(--avatar-bg);
-  color: var(--avatar-fg);
-  flex-shrink: 0;
+.sidebar-header { border-bottom: 2px solid var(--planner-green); padding-bottom: .85rem; }
+.sidebar-header h2 { margin: 0; color: var(--planner-ink); }
+.sidebar-nav { display: grid; }
+.sidebar-link {
+  min-height: 2.6rem;
+  padding: .45rem 0;
+  border-bottom: 1px solid var(--planner-line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--planner-ink);
+  text-align: left;
 }
+.sidebar-footer { margin-top: auto; padding-top: 1.5rem; overflow-wrap: anywhere; }
+.sidebar-footer p { color: var(--planner-muted); font-size: .85rem; }
 
-.sidebar-user .avatar svg {
-  width: 22px;
-  height: 22px;
-}
-
-.sidebar-username {
-  font-size: 1.15rem;
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.logout-button {
-  background: var(--danger);
-  font-size: 0.85rem;
-  padding: 4px 18px;
+@media (max-width: 46rem) {
+  .app-shell .planner-heading:first-child { padding-inline-end: 5.1rem; }
 }

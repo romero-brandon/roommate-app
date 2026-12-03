@@ -1,5 +1,6 @@
 import { useState, type SubmitEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
+import PlannerPage from '../PlannerPage'
 import { useAuth } from '../auth'
 import { request } from '../api'
 
@@ -48,17 +49,28 @@ export default function RegisterPage() {
   }
 
   return (
-    <main style={{ maxWidth: 360, margin: '48px auto' }}>
-      <h1>Create account</h1>
-      <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 12 }}>
-        <input placeholder="Username" value={username} onChange={e => setUsername(e.target.value)} required />
-        <input type="email" placeholder="Email" value={email} onChange={e => setEmail(e.target.value)} required />
-        <input type="password" placeholder="Password" value={password} onChange={e => setPassword(e.target.value)} required />
-        <input type="password" placeholder="Confirm password" value={confirm} onChange={e => setConfirm(e.target.value)} required />
-        {error && <p style={{ color: 'red' }}>{error}</p>}
-        <button disabled={submitting}>{buttonLabel}</button>
+    <PlannerPage title="Create account" context="Roommate" narrow>
+      <form onSubmit={handleSubmit} className="planner-form">
+        <label className="planner-field">
+          Username
+          <input type="text" autoComplete="username" value={username} onChange={e => setUsername(e.target.value)} required />
+        </label>
+        <label className="planner-field">
+          Email
+          <input type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} required />
+        </label>
+        <label className="planner-field">
+          Password
+          <input type="password" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} required />
+        </label>
+        <label className="planner-field">
+          Confirm password
+          <input type="password" autoComplete="new-password" value={confirm} onChange={e => setConfirm(e.target.value)} required />
+        </label>
+        {error && <p role="alert" className="planner-error">{error}</p>}
+        <button className="planner-primary" type="submit" disabled={submitting}>{buttonLabel}</button>
       </form>
-      <p>Already have an account? <Link to="/login">Log in</Link></p>
-    </main>
+      <p className="planner-form-footer">Already have an account? <Link to="/login">Log in</Link></p>
+    </PlannerPage>
   )
 }
