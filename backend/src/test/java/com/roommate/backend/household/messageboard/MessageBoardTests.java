@@ -8,14 +8,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import com.jayway.jsonpath.JsonPath;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -129,6 +126,26 @@ class MessageBoardTests {
     }
 
 
+    @Test
+    void loadsThe51stMessageUsingTheNextCursor() throws Exception {
+        UUID oldest = seed(10);
+        for (int i = 0; i < 50; i++) {
+            seed(11);
+        }
+
+        String firstPage = board(member).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items.length()").value(50))
+                .andExpect(jsonPath("$.data.items[*].body").value(org.hamcrest.Matchers.everyItem(org.hamcrest.Matchers.is("11"))))
+                .andExpect(jsonPath("$.data.nextCursor").isString())
+                .andReturn().getResponse().getContentAsString();
+        String cursor = JsonPath.read(firstPage, "$.data.nextCursor");
+
+        mvc.perform(get(path).with(as(member)).param("cursor", cursor))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.items[*].id").value(contains(oldest.toString())))
+                .andExpect(jsonPath("$.data.nextCursor").doesNotExist());
+    }
+
     private UUID createHome() {
         return jdbc.queryForObject("""
                 INSERT INTO app_household (name, time_zone) VALUES ('Board test', 'Etc/UTC') RETURNING id
@@ -143,7 +160,7 @@ class MessageBoardTests {
                 household, id, role);
         return id;
     }
-
+    //message generation
     private UUID seed(int hour) {
         return jdbc.queryForObject("""
                 INSERT INTO app_message (household_id, author_id, body, created_at)
