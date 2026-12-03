@@ -20,7 +20,7 @@ public class MessageRepository {
 
     //SQL query to order messages by pinned status, creation time, and ID, with a limit on the number of results returned.
     private static final String BOARD_ORDER =
-            " ORDER BY (m.pinned_at IS NULL) DESC, m.created_at DESC, m.id DESC LIMIT ?";
+            " ORDER BY (m.pinned_at IS NOT NULL) DESC, m.created_at DESC, m.id DESC LIMIT ?";
 
     private static final RowMapper<MessageView> VIEW = (row, index) -> new MessageView(
             row.getObject("id", UUID.class), row.getString("username"), row.getString("body"),
@@ -53,8 +53,8 @@ public class MessageRepository {
         }
         //The ID breaks ties when two posts have the same timestamp.
         return jdbc.query(SELECT_MESSAGE + """
-                 AND ((m.pinned_at IS NULL), m.created_at, m.id) < (?, ?, ?)
-                """ + BOARD_ORDER, VIEW, household, !after.pinned(),
+                 AND ((m.pinned_at IS NOT NULL), m.created_at, m.id) < (?, ?, ?)
+                """ + BOARD_ORDER, VIEW, household, after.pinned(),
                 after.createdAt().atOffset(ZoneOffset.UTC), after.id(), limit);
     }
 
