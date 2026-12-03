@@ -123,6 +123,37 @@ class HouseholdServiceTests {
     }
 
     @Test
+    void createInvitationRejectsAnUnknownUser() {
+        UUID householdId = UUID.randomUUID();
+        ActorContext unknownUser = new ActorContext(UUID.randomUUID());
+        ApiException error = assertThrows(ApiException.class,
+                () -> service.createInvitation(unknownUser, householdId));
+        assertEquals(HttpStatus.UNAUTHORIZED, error.getStatus());
+        assertEquals("Unauthenticated", error.getCode());
+    }
+
+    @Test
+    void joinHouseholdRequiresAnAuthenticatedActor() {
+        for (ActorContext actor : new ActorContext[] {null, new ActorContext(null)}) {
+            ApiException error = assertThrows(ApiException.class,
+                    () -> service.joinHousehold(actor, "example-code"));
+            assertEquals(HttpStatus.UNAUTHORIZED, error.getStatus());
+            assertEquals("Unauthenticated", error.getCode());
+        }
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"   "})
+    void joinHouseholdRequiresANonblankInviteCode(String code) {
+        ActorContext actor = new ActorContext(createUser(true));
+        ApiException error = assertThrows(ApiException.class, () -> service.joinHousehold(actor, code));
+        assertEquals(HttpStatus.UNPROCESSABLE_CONTENT, error.getStatus());
+        assertEquals("ValidationError", error.getCode());
+        assertEquals("Invite code is required", error.getMessage());
+    }
+
+    @Test
     void hh5RejectsMissingOrUnknownActors() {
         for (ActorContext actor : new ActorContext[] {
                 null, new ActorContext(null), new ActorContext(UUID.randomUUID())}) {

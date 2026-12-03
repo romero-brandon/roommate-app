@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.roommate.backend.common.ApiException;
+import com.roommate.backend.household.chore.CurrentHouseholdService.RotationRequest;
 import com.roommate.backend.household.recurrence.RecurrenceFrequency;
 import com.roommate.backend.household.recurrence.RotationService;
 import java.time.Clock;
@@ -202,6 +203,56 @@ class ChoreWorkflowTests {
         assertEquals(HttpStatus.CONFLICT, assertThrows(ApiException.class,
                 () -> service.complete(maya, scope, id, completed.version(), "complete-1")).getStatus());
         assertEquals(1, service.history(owner, scope).size());
+    }
+
+    @Test
+    void configuresUpdatesDisablesAndRestartsARotation() {
+        String scope = household.toString();
+        UUID chore = service.createChore(owner, scope, new CreateChoreRequest("Trash", null, FIRST_DUE, null));
+        var weekly = new RotationRequest(RecurrenceFrequency.WEEKLY, FIRST_DUE, 1, List.of(maya, noah));
+        var daily = new RotationRequest(RecurrenceFrequency.DAILY, FIRST_DUE.plusDays(1), 2, List.of(noah, maya));
+
+        service.configureRotation(owner, scope, chore, weekly);
+        var original = rotation.rule(chore);
+        assertEquals(weekly.frequency(), original.frequency());
+        assertEquals(weekly.members(), original.members());
+
+        service.configureRotation(owner, scope, chore, daily);
+        var updated = rotation.rule(chore);
+        assertEquals(daily.frequency(), updated.frequency());
+        assertEquals(daily.members(), updated.members());
+        assertEquals(daily.start(), updated.anchor());
+        assertEquals(2, updated.dueOffsetDays());
+
+        service.configureRotation(owner, scope, chore, new RotationRequest(RecurrenceFrequency.NONE, null, null, null));
+        assertFalse(rotation.rule(chore).enabled());
+        service.configureRotation(owner, scope, chore, weekly);
+        assertEquals(original, rotation.rule(chore));
+    }
+
+    @Test
+    void missingFrequencyLeavesTheExistingRotationIntact() {
+        UUID chore = recurringChore();
+        var original = rotation.rule(chore);
+        var request = new RotationRequest(null, FIRST_DUE, 0, List.of(maya));
+        var error = assertThrows(ApiException.class,
+                () -> service.configureRotation(owner, household.toString(), chore, request));
+        assertEquals(HttpStatus.UNPROCESSABLE_CONTENT, error.getStatus());
+        assertEquals(original, rotation.rule(chore));
+    }
+
+    @Test
+    void configuringAPausedRotationRequiresAnExplicitResume() {
+        UUID chore = recurringChore();
+        jdbc.update("UPDATE household_member SET left_at = now() WHERE household_id = ? AND user_id = ?", household, noah);
+        rotation.generateDueOccurrences(NOW, 100);
+        var paused = rotation.rule(chore);
+        assertTrue(paused.paused());
+        var request = new RotationRequest(RecurrenceFrequency.WEEKLY, FIRST_DUE, 0, List.of(maya));
+        var error = assertThrows(ApiException.class,
+                () -> service.configureRotation(owner, household.toString(), chore, request));
+        assertEquals(HttpStatus.CONFLICT, error.getStatus());
+        assertEquals(paused, rotation.rule(chore));
     }
 
     private UUID recurringChore() {
