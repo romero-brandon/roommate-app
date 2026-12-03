@@ -34,6 +34,7 @@ export default function ChoreList() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [now, setNow] = useState(() => new Date());
   const requestKey = useChoreRequestKey();
 
   useEffect(() => {
@@ -46,13 +47,38 @@ export default function ChoreList() {
 
   useEffect(() => {
     const controller = new AbortController();
-    const fetchData = view === "history"
-      ? request<HistoryItem[]>(`${api}/history`, { signal: controller.signal }).then(setHistory)
-      : request<Occurrence[]>(`${api}/chores?mine=${mine}`, { signal: controller.signal }).then(setChores);
-    fetchData
-      .catch((err: Error) => { if (!controller.signal.aborted) setError(err.message); })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
-    return () => controller.abort();
+    const { signal } = controller;
+    let refreshTimer: number | undefined;
+
+    async function fetchData(background = false) {
+      try {
+        if (view === "history") {
+          const items = await request<HistoryItem[]>(`${api}/history`, { signal });
+          if (!signal.aborted) setHistory(items);
+        } else {
+          const occurrences = await request<Occurrence[]>(`${api}/chores?mine=${mine}`, { signal });
+          if (!signal.aborted) setChores(occurrences);
+        }
+      } catch (err) {
+        if (!background) {
+          if (!signal.aborted) setError(err instanceof Error ? err.message : "Could not load chores.");
+          return;
+        }
+      } finally {
+        if (!signal.aborted && !background) setLoading(false);
+      }
+
+      if (!signal.aborted && view === "pending") {
+        setNow(new Date());
+        refreshTimer = window.setTimeout(() => void fetchData(true), 60_000);
+      }
+    }
+
+    void fetchData();
+    return () => {
+      controller.abort();
+      window.clearTimeout(refreshTimer);
+    };
   }, [api, mine, revision, view]);
 
   async function mutate(path: string, method: string, body?: object) {
@@ -77,12 +103,19 @@ export default function ChoreList() {
     }
   }
 
-  const visible = chores.filter(({ status }) => {
+  const zone = options?.timeZone ?? "UTC";
+  const householdDate = new Intl.DateTimeFormat(undefined, {
+    timeZone: zone, year: "numeric", month: "numeric", day: "numeric",
+  });
+  const today = householdDate.format(now);
+  const visible = chores.filter(({ status, recurrence, seriesCanceled, completedAt }) => {
     if (view === "completed") return status === "COMPLETED";
     if (view === "canceled") return status === "CANCELED";
-    return status !== "CANCELED" && status !== "COMPLETED";
+    if (status === "CANCELED") return false;
+    if (status !== "COMPLETED") return true;
+    return view === "pending" && options !== undefined && recurrence !== "NONE" && !seriesCanceled
+      && completedAt !== null && householdDate.format(new Date(completedAt)) === today;
   });
-  const zone = options?.timeZone ?? "UTC";
 
   const emptyMessage = view === "history"
     ? "Completed chores and undone completions will appear here."
@@ -189,6 +222,9 @@ export default function ChoreList() {
                       ? <time dateTime={chore.dueDate}>{displayTime(chore.dueDate, zone)}</time>
                       : <span className="planner-meta">No due date</span>}
                     {chore.status === "OVERDUE" && <strong className="planner-overdue">Overdue</strong>}
+                    {view === "pending" && chore.status === "COMPLETED" && (
+                      <strong className="planner-completed-today">Completed today</strong>
+                    )}
                   </div>
                   <div className="planner-action-cell">
                     {unfinished && canComplete && (
