@@ -57,7 +57,7 @@ class HouseholdControllerTests {
     }
 
     @Test
-    void hh1CreatesHouseholdAndOwnerUsingTheLoginSession() throws Exception {
+    void createsHouseholdAndOwnerUsingTheLoginSession() throws Exception {
         LoggedInUser user = login(true);
         String name = "Our home " + UUID.randomUUID();
 
@@ -83,7 +83,7 @@ class HouseholdControllerTests {
     }
 
     @Test
-    void hh5RejectsRequestsWithoutALoginSession() throws Exception {
+    void rejectsRequestsWithoutALoginSession() throws Exception {
         mvc.perform(post("/api/v1/households")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -132,14 +132,14 @@ class HouseholdControllerTests {
     }
 
     @Test
-    void sec1RequiresLoginToListHouseholds() throws Exception {
+    void requiresLoginToListHouseholds() throws Exception {
         mvc.perform(get("/api/v1/households"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.error.code").value("Unauthenticated"));
     }
 
     @Test
-    void hh10Ch6Co1ListsMembersAndManagesChoresInTheMostRecentlyCreatedActiveHousehold() throws Exception {
+    void listsMembersAndManagesChoresInTheMostRecentlyCreatedActiveHousehold() throws Exception {
         LoggedInUser user = login(true);
         UUID olderHousehold = addHouseholdMembership(user.id(), "2025-01-01T00:00:00Z", false);
         UUID currentHousehold = addHouseholdMembership(user.id(), "2025-02-01T00:00:00Z", false);
@@ -185,7 +185,7 @@ class HouseholdControllerTests {
     }
 
     @Test
-    void hh4RejectsUsersWhoseEmailIsNotVerified() throws Exception {
+    void rejectsUsersWhoseEmailIsNotVerified() throws Exception {
         LoggedInUser user = login(false);
 
         mvc.perform(post("/api/v1/households")
@@ -205,7 +205,7 @@ class HouseholdControllerTests {
             "{\"name\":\"Home\"}",
             "{\"timeZone\":\"Etc/UTC\"}"
     })
-    void hh2Hh3ReturnsValidationErrorsForInvalidInput(String body) throws Exception {
+    void returnsValidationErrorsForInvalidInput(String body) throws Exception {
         mvc.perform(post("/api/v1/households")
                         .session(login(true).session())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -214,6 +214,8 @@ class HouseholdControllerTests {
                 .andExpect(jsonPath("$.error.code").value("ValidationError"))
                 .andExpect(jsonPath("$.error.message").isString());
     }
+
+//everything beneath is kyle's testing
 
     @Test
     void hh7OwnerCanGenerateASevenDayInvite() throws Exception {
@@ -311,7 +313,7 @@ class HouseholdControllerTests {
     }
 
     @Test
-    void sec1Sec2SettingsRosterRequiresLoginAndHouseholdMembership() throws Exception {
+    void settingsRosterRequiresLoginAndHouseholdMembership() throws Exception {
         UUID household = ownedHousehold(login(true));
         mvc.perform(get(ROSTER, household))
                 .andExpect(status().isUnauthorized())
@@ -362,7 +364,7 @@ class HouseholdControllerTests {
     }
 
     @Test
-    void hh11RejectsStaleInvalidAndOutOfScopeRoleChanges() throws Exception {
+    void rejectsStaleInvalidAndOutOfScopeRoleChanges() throws Exception {
         LoggedInUser owner = login(true);
         UUID household = ownedHousehold(owner);
         LoggedInUser target = login(true);

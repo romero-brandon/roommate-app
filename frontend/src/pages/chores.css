@@ -96,7 +96,8 @@
 .planner-chore p, .planner-event p { margin-top: .2rem; }
 .planner-assignee strong { color: var(--planner-green); }
 .planner-due time, .planner-event-time { font-variant-numeric: tabular-nums; }
-.planner-overdue { display: block; margin-top: .15rem; font-size: .8rem; }
+.planner-overdue, .planner-completed-today { display: block; margin-top: .15rem; font-size: .8rem; }
+.planner-completed-today { color: var(--planner-green); }
 .planner-cell-label {
   position: absolute;
   width: 1px;
