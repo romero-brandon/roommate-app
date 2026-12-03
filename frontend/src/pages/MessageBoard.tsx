@@ -20,6 +20,7 @@ export default function MessageBoard() {
     const path = `/households/${household.id}/messages`;
     const canPin = household.role === 'owner' || household.role === 'admin';
     const [page, setPage] = useState<MessagePage | null>(null);
+    const [composing, setComposing] = useState(false);
     const [draft, setDraft] = useState('');
     const [awayStart, setAwayStart] = useState('');
     const [awayEnd, setAwayEnd] = useState('');
@@ -58,6 +59,13 @@ export default function MessageBoard() {
         }
     }
 
+    function closeComposer() {
+        setComposing(false);
+        setDraft('');
+        setAwayStart('');
+        setAwayEnd('');
+    }
+
     function post(event: FormEvent) {
         event.preventDefault();
         void run(async () => {
@@ -65,9 +73,7 @@ export default function MessageBoard() {
                 method: 'POST',
                 body: JSON.stringify({ body: draft, away: awayStart ? { start: awayStart, end: awayEnd } : null }),
             });
-            setDraft('');
-            setAwayStart('');
-            setAwayEnd('');
+            closeComposer();
             reload();
         });
     }
@@ -93,13 +99,16 @@ export default function MessageBoard() {
 
     return (
         <PlannerPage title="Message board" context={household.name}
+            actions={!composing && <button className="planner-primary" type="button" onClick={() => setComposing(true)}>
+                New message
+            </button>}
             back={{ to: `/household/${household.id}`, label: 'Back to household' }}>
             {error && <p role="alert" className="planner-error">{error}</p>}
-            <div className="planner-split planner-board">
-                <section className="planner-section" aria-labelledby="compose-heading">
+            <div>
+                {composing && <section className="planner-section" aria-labelledby="compose-heading">
                     <h2 id="compose-heading">New message</h2>
                     <form onSubmit={post} className="planner-form">
-                        <textarea id="message-body" rows={4} required value={draft} disabled={busy}
+                        <textarea id="message-body" rows={4} autoFocus required value={draft} disabled={busy}
                             aria-labelledby="compose-heading" aria-describedby="message-length"
                             onChange={event => setDraft(event.target.value)} />
                         <small id="message-length" className={length > 2000 ? 'planner-error' : 'planner-note'}>
@@ -112,11 +121,14 @@ export default function MessageBoard() {
                             <label className="planner-field">Through <input type="date" value={awayEnd} required={!!awayStart}
                                 min={awayStart || undefined} onChange={event => setAwayEnd(event.target.value)} /></label>
                         </fieldset>
-                        <button className="planner-primary" type="submit" disabled={busy || !page || length === 0 || length > 2000}>
-                            Post message
-                        </button>
+                        <div className="planner-actions">
+                            <button className="planner-primary" type="submit" disabled={busy || !page || length === 0 || length > 2000}>
+                                Post
+                            </button>
+                            <button className="planner-secondary" type="button" disabled={busy} onClick={closeComposer}>Cancel</button>
+                        </div>
                     </form>
-                </section>
+                </section>}
                 <section className="planner-section" aria-labelledby="messages-heading">
                     <h2 id="messages-heading">Messages</h2>
                     {!page && !error && <p role="status">Loading messages…</p>}
