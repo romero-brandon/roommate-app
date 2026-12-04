@@ -49,7 +49,7 @@ export default function RegisterPage() {
   }
 
   return (
-    <PlannerPage title="Create account" context="Roommate" narrow>
+    <PlannerPage title="Create account" narrow>
       <form onSubmit={handleSubmit} className="planner-form">
         <label className="planner-field">
           Username

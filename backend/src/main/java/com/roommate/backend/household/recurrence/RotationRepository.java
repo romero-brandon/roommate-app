@@ -79,7 +79,8 @@ public class RotationRepository {
 
     void clearDepartedAssignments(UUID householdId) {
         jdbc.update("""
-                UPDATE app_chore_occurrence o SET assignee_id = NULL, version = version + 1
+                UPDATE app_chore_occurrence o SET assignee_id = NULL, version = version + 1,
+                    due_version = due_version + 1
                 FROM app_chore c
                 WHERE c.household_id = ? AND c.id = o.chore_id AND o.assignee_id IS NOT NULL
                   AND o.completed_at IS NULL AND o.canceled_at IS NULL

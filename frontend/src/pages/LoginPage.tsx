@@ -26,7 +26,7 @@ export default function LoginPage() {
   }
 
   return (
-    <PlannerPage title="Log in" context="Roommate" narrow>
+    <PlannerPage title="Log in" narrow>
       <form onSubmit={handleSubmit} className="planner-form">
         <label className="planner-field">
           Email
