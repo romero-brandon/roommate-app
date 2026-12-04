@@ -92,6 +92,7 @@ export default function MessageBoard() {
         const cursor = encodeURIComponent(page.nextCursor);
         void run(async () => {
             const next = await request<MessagePage>(`${path}?cursor=${cursor}`);
+            // A roommate might unpin a post between page loads, so it can show up again here.
             const ids = new Set(page.items.map(message => message.id));
             setPage({ items: [...page.items, ...next.items.filter(message => !ids.has(message.id))], nextCursor: next.nextCursor });
         });

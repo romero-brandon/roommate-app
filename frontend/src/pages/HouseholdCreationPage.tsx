@@ -35,6 +35,7 @@ export default function HouseholdCreationPage() {
                 method: 'POST',
                 body: JSON.stringify({
                     name: householdName,
+                    // Everyone's chore deadlines use the time zone of the roommate who creates the household.
                     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
                 }),
             });

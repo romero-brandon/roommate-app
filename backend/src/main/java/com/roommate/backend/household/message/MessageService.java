@@ -49,6 +49,7 @@ public class MessageService {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public MessagePage list(ActorContext actor, UUID householdId, String cursor) {
         requireMember(householdId, userId(actor));
+        // The extra row tells us whether to offer another page, even when this one is full.
         List<MessageView> rows = messages.listPage(householdId, Cursor.parse(cursor), PAGE_SIZE + 1);
         if (rows.size() <= PAGE_SIZE) return new MessagePage(rows, null);
         List<MessageView> page = List.copyOf(rows.subList(0, PAGE_SIZE));
@@ -56,7 +57,7 @@ public class MessageService {
         return new MessagePage(page, (last.pinned() ? "1" : "0") + "/" + last.createdAt() + "/" + last.id());
     }
 
-    //cursor used to load more messages if more than 50 messages exits. format is pinned/createdat/id (pinned = 1, unpinned = 0)
+    // Remember where the last post fell in the board's sort order so the next page can pick up there.
     record Cursor(boolean pinned, Instant createdAt, UUID id) {
         static Cursor parse(String token) {
             if (token == null) return null;
@@ -75,6 +76,7 @@ public class MessageService {
     @Transactional
     public MessageView pin(ActorContext actor, UUID household, UUID messageId, boolean pinned) {
         UUID user = userId(actor);
+        // Two admins could both see one pin left. Take turns checking the limit and updating the board.
         households.lockHousehold(household);
         String role = requireMember(household, user);
         if (!"owner".equals(role) && !"admin".equals(role)) {

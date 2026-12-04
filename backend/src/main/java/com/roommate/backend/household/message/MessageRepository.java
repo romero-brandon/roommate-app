@@ -10,7 +10,6 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class MessageRepository {
-    // The SQL query to select messages for a household, including the author's username and whether the message is pinned.
     private static final String SELECT_MESSAGE = """
             SELECT m.id, u.username, m.body, m.created_at, m.pinned_at IS NOT NULL AS pinned,
                    m.away_start, m.away_end
@@ -18,7 +17,7 @@ public class MessageRepository {
             WHERE m.household_id = ?
             """;
 
-    //SQL query to order messages by pinned status, creation time, and ID, with a limit on the number of results returned.
+    // Pinned posts come first. Within each group, the newest post comes first.
     private static final String BOARD_ORDER =
             " ORDER BY (m.pinned_at IS NOT NULL) DESC, m.created_at DESC, m.id DESC LIMIT ?";
 
@@ -51,7 +50,7 @@ public class MessageRepository {
         if (after == null) {
             return jdbc.query(SELECT_MESSAGE + BOARD_ORDER, VIEW, household, limit);
         }
-        //The ID breaks ties when two posts have the same timestamp.
+        // The ID breaks ties so posts with the same timestamp can fall on different pages.
         return jdbc.query(SELECT_MESSAGE + """
                  AND ((m.pinned_at IS NOT NULL), m.created_at, m.id) < (?, ?, ?)
                 """ + BOARD_ORDER, VIEW, household, after.pinned(),

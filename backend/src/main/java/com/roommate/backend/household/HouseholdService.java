@@ -154,6 +154,7 @@ public class HouseholdService {
             throw invalid("Time zone must be a valid IANA zone");
         }
 
+        // Keep both writes together so a failed owner assignment rolls back the new household too.
         HouseholdView household = households.create(householdName, timeZone);
         households.addOwner(household.id(), user.getId());
         return household;

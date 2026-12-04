@@ -23,7 +23,6 @@ ALTER TABLE app_chore_occurrence
     ADD COLUMN scheduled_start TIMESTAMPTZ,
     ADD COLUMN canceled_at TIMESTAMPTZ,
     ADD COLUMN version INTEGER NOT NULL DEFAULT 0,
-    ADD COLUMN due_version INTEGER NOT NULL DEFAULT 0,
     ADD CONSTRAINT chore_occurrence_period_unique UNIQUE (chore_id, scheduled_start);
 
 INSERT INTO app_chore_occurrence (chore_id)
@@ -55,25 +54,6 @@ INSERT INTO chore_completion_event (occurrence_id, kind, assignee_name, chore_na
 SELECT o.id, 'COMPLETE', u.username, o.name, o.completed_at
 FROM app_chore_occurrence o LEFT JOIN app_user u ON u.id = o.assignee_id
 WHERE o.completed_at IS NOT NULL;
-
-CREATE TABLE chore_email_job (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    occurrence_id UUID NOT NULL REFERENCES app_chore_occurrence(id) ON DELETE CASCADE,
-    recipient_id UUID NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,
-    kind VARCHAR(15) NOT NULL CHECK (kind IN ('ASSIGNMENT', 'DUE_SOON', 'OVERDUE')),
-    due_version INTEGER NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    available_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    lease_token UUID,
-    leased_until TIMESTAMPTZ,
-    delivered_at TIMESTAMPTZ,
-    suppressed_at TIMESTAMPTZ,
-    failed_at TIMESTAMPTZ,
-    UNIQUE (occurrence_id, kind, due_version)
-);
-
-CREATE INDEX chore_email_job_pending_idx ON chore_email_job (available_at)
-    WHERE delivered_at IS NULL AND suppressed_at IS NULL AND failed_at IS NULL;
 
 CREATE TABLE chore_request_result (
     household_id UUID NOT NULL REFERENCES app_household(id) ON DELETE CASCADE,
