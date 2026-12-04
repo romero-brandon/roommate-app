@@ -33,6 +33,7 @@ public class RotationRepository {
     }
 
     void save(Rule rule) {
+        // the array order is the order people take their turns
         String members = rule.members().stream().map(UUID::toString).collect(Collectors.joining(",", "{", "}"));
         jdbc.update("""
                 INSERT INTO chore_recurrence
@@ -53,6 +54,7 @@ public class RotationRepository {
     }
 
     List<Target> findWork(Instant now, int limit) {
+        // a departed member gets picked up even when the next start is still in the future
         return jdbc.query("""
                 SELECT r.chore_id, c.household_id FROM chore_recurrence r
                 JOIN app_chore c ON c.id = r.chore_id
@@ -78,6 +80,7 @@ public class RotationRepository {
     }
 
     void clearDepartedAssignments(UUID householdId) {
+        // only open tasks lose their assignee when someone leaves
         jdbc.update("""
                 UPDATE app_chore_occurrence o SET assignee_id = NULL, version = version + 1,
                     due_version = due_version + 1

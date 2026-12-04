@@ -70,6 +70,7 @@ public class CurrentHouseholdService {
         if (frequency != RecurrenceFrequency.NONE) {
             if (due == null) throw invalid("Choose the first due date for a recurring chore");
             List<UUID> input = request.rotationMemberIds();
+            // a single assignee can stand in for an omitted rotation list
             if ((input == null || input.isEmpty()) && assignee != null) input = List.of(assignee);
             members = rotation.validateMembers(scope.householdId(), input);
             assignee = members.getFirst();
@@ -81,6 +82,7 @@ public class CurrentHouseholdService {
         Instant firstPeriod = members.isEmpty() ? null : due;
         chores.insertOccurrence(choreId, due, assignee, firstPeriod).orElseThrow();
         if (!members.isEmpty()) {
+            // the first task already exists, so the worker starts with the next period and turn
             rotation.configure(choreId, frequency, request.dueDate(), scope.zone(), 1, 1 % members.size(), 0, members);
         }
         return choreId;
@@ -92,6 +94,7 @@ public class CurrentHouseholdService {
 
     public List<ChoreResponse> getChores(UUID userId, String selection, boolean mine) {
         ChoreScope scope = scope(userId, selection, false);
+        // every row in the response uses the same time for overdue and undo checks
         Instant now = clock.instant();
         return chores.findChores(scope.householdId(), mine ? userId : null).stream()
                 .map(occurrence -> occurrence.view(now)).toList();
@@ -106,6 +109,7 @@ public class CurrentHouseholdService {
         requireUnfinished(occurrence);
         String name = validateText(request.name(), request.description());
         var oldDue = occurrence.dueDate();
+        // keep the exact saved instant if the due time shown to the user stayed the same
         Instant newDue = oldDue != null
                 && oldDue.atZoneSameInstant(scope.zone()).toLocalDateTime().equals(request.dueDate())
                 ? oldDue.toInstant() : dueDate(scope, request.dueDate());
@@ -121,6 +125,7 @@ public class CurrentHouseholdService {
         checkVersion(occurrence, request.version());
         requireUnfinished(occurrence);
         requireAssignee(scope, request.assigneeId());
+        // assigning the same person again should leave the version alone
         if (!Objects.equals(occurrence.assigneeId(), request.assigneeId())) {
             chores.assign(id, request.assigneeId());
         }
@@ -150,6 +155,7 @@ public class CurrentHouseholdService {
     @Transactional
     public void completeLegacy(UUID userId, UUID choreId) {
         ChoreScope scope = scope(userId, "current", true);
+        // the old endpoint only has the series id and needs a single matching task
         List<Occurrence> matches = chores.findSeriesOccurrences(scope.householdId(), choreId);
         if (matches.isEmpty()) throw notFound();
         if (matches.size() != 1) throw conflict("Select the individual occurrence of this chore");
@@ -186,6 +192,7 @@ public class CurrentHouseholdService {
             throw conflict("This completion can no longer be undone");
         }
         UUID previous = chores.findActiveCompletion(id).orElseThrow(() -> conflict("No active completion"));
+        // reopen the task and keep both actions visible in the history
         chores.setCompleted(id, null);
         chores.appendCompletion(occurrence, userId, now, previous);
         return occurrence(scope, id).view(now);
@@ -219,6 +226,7 @@ public class CurrentHouseholdService {
             return;
         }
         var existing = rotation.rule(choreId);
+        // resuming takes an explicit choice about whose turn comes next
         if (existing != null && existing.enabled() && existing.paused()) {
             throw conflict("Resume the paused rotation with an explicit next member");
         }
@@ -244,6 +252,7 @@ public class CurrentHouseholdService {
         int dueOffset = Objects.requireNonNullElse(dueOffsetDays, 0);
         if (dueOffset < 0) throw invalid("The due offset cannot be negative");
         List<UUID> members = rotation.validateMembers(scope.householdId(), proposedMembers);
+        // a new rotation starts at the top of the list unless a next member was picked
         int next = nextMember == null ? 0 : members.indexOf(nextMember);
         if (next < 0) throw invalid("The next member must be in the rotation");
         rotation.configure(choreId, frequency, start, scope.zone(), 0, next, dueOffset, members);
@@ -273,6 +282,7 @@ public class CurrentHouseholdService {
                 throw notFound();
             }
         }
+        // take the lock before reading membership for a write
         if (write && chores.lockHousehold(householdId).isEmpty()) throw notFound();
         return chores.findScope(householdId, userId).orElseThrow(CurrentHouseholdService::notFound);
     }
@@ -301,6 +311,7 @@ public class CurrentHouseholdService {
     }
 
     private void checkVersion(Occurrence occurrence, Integer version) {
+        // catch changes made since the client loaded this occurrence
         if (version == null) throw invalid("The occurrence version is required");
         if (version != occurrence.version()) throw conflict("The occurrence changed. Refresh and try again");
     }
@@ -323,6 +334,7 @@ public class CurrentHouseholdService {
 
     private Instant dueDate(ChoreScope scope, LocalDateTime date) {
         if (date == null) return null;
+        // compare calendar dates where the household lives
         if (date.toLocalDate().isBefore(LocalDate.now(clock.withZone(scope.zone())))) {
             throw invalid("Due date cannot be before today in the household time zone");
         }

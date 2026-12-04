@@ -19,6 +19,7 @@ class ChoreWorker {
 
     @Scheduled(fixedDelay = 15000, initialDelay = 15000)
     void run() {
+        // use the same cutoff for both jobs in this run
         var now = clock.instant();
         rotation.generateDueOccurrences(now, 100);
         requests.prune(now);

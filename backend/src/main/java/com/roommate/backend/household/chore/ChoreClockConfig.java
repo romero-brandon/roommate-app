@@ -9,6 +9,7 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 @Configuration
 @EnableScheduling
 class ChoreClockConfig {
+    // the services use this clock for now and apply the household zone for calendar dates
     @Bean
     Clock choreClock() {
         return Clock.systemUTC();

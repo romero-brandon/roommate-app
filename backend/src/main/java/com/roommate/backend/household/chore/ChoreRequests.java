@@ -30,6 +30,7 @@ class ChoreRequests {
     // The caller holds the household lock for the entire transaction.
     <T> T once(UUID householdId, UUID actor, String operation, String key, Object payload,
                Class<T> type, Instant now, Supplier<T> action) {
+        // clients that leave out the key get the usual write path
         if (key == null) return action.get();
         if (key.isBlank() || key.length() > 128) {
             throw CurrentHouseholdService.invalid("Idempotency-Key must contain 1 to 128 characters");
@@ -42,6 +43,7 @@ class ChoreRequests {
                 """, (row, index) -> new SavedResult(row.getString("request_hash"), row.getString("response")),
                 householdId, actor, operation, key, utc(now)));
         if (saved.isPresent()) {
+            // a retry can replay the response only if it sent the same data
             if (!hash.equals(saved.get().hash())) {
                 throw new ApiException(HttpStatus.CONFLICT, "Conflict", "Idempotency-Key was already used for different data");
             }
@@ -49,6 +51,7 @@ class ChoreRequests {
         }
 
         T result = action.get();
+        // an expired key can be reused even if the worker hasn't pruned it yet
         jdbc.update("""
                 INSERT INTO chore_request_result
                     (household_id, actor_id, operation, request_key, request_hash, response, expires_at)

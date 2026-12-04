@@ -6,6 +6,7 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 
 record ChoreScope(UUID householdId, ZoneId zone, String role) {
+    // both spellings of the administrator role have the same permissions here
     boolean canManage() {
         return "owner".equalsIgnoreCase(role)
                 || "administrator".equalsIgnoreCase(role)

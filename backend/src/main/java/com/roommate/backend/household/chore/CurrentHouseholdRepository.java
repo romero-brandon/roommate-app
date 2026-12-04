@@ -17,6 +17,7 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public class CurrentHouseholdRepository {
+    // if the user has several active households, current means the newest one
     private static final String CURRENT_HOUSEHOLD_ID_QUERY = """
             SELECT hm.household_id
             FROM household_member hm JOIN app_household h ON hm.household_id = h.id
@@ -56,6 +57,7 @@ public class CurrentHouseholdRepository {
                 row.getString("user_role")), householdId, userId));
     }
 
+    // chore writes and the rotation worker take the same household row lock
     public Optional<ZoneId> lockHousehold(UUID householdId) {
         return DataAccessUtils.optionalResult(jdbc.query("""
                 SELECT time_zone FROM app_household WHERE id = ? FOR UPDATE
@@ -95,6 +97,8 @@ public class CurrentHouseholdRepository {
     }
 
     public Optional<UUID> insertOccurrence(UUID choreId, Instant due, UUID assigneeId, Instant scheduledStart) {
+        // copy the series text onto the occurrence so each task can be edited on its own
+        // the scheduled start gives recurring tasks a stable key if the worker retries
         return DataAccessUtils.optionalResult(jdbc.queryForList("""
                 INSERT INTO app_chore_occurrence (chore_id, name, description, due_date, assignee_id, scheduled_start)
                 SELECT id, name, description, ?, ?, ? FROM app_chore WHERE id = ?
@@ -115,6 +119,7 @@ public class CurrentHouseholdRepository {
     }
 
     List<Occurrence> findSeriesOccurrences(UUID householdId, UUID choreId) {
+        // two rows are enough to tell the legacy completion path the series is ambiguous
         return jdbc.query(OCCURRENCES + " AND c.id = ? LIMIT 2",
                 (row, index) -> occurrence(row), householdId, choreId);
     }
@@ -153,6 +158,7 @@ public class CurrentHouseholdRepository {
 
     void cancelUnfinishedSeries(UUID choreId, Instant time) {
         jdbc.update("UPDATE app_chore SET canceled_at = ? WHERE id = ?", utc(time), choreId);
+        // leave completed tasks and their history intact when ending the series
         jdbc.update("""
                 UPDATE app_chore_occurrence SET canceled_at = ?, version = version + 1
                 WHERE chore_id = ? AND completed_at IS NULL AND canceled_at IS NULL
@@ -160,6 +166,7 @@ public class CurrentHouseholdRepository {
     }
 
     void appendCompletion(Occurrence occurrence, UUID actor, Instant time, UUID undoOf) {
+        // save the names as they were when the event happened
         jdbc.update("""
                 INSERT INTO chore_completion_event
                     (occurrence_id, kind, actor_id, actor_name, assignee_name, chore_name, occurred_at, undo_of)
@@ -169,6 +176,7 @@ public class CurrentHouseholdRepository {
     }
 
     Optional<UUID> findActiveCompletion(UUID occurrenceId) {
+        // an undo points back to the specific completion it reversed
         return DataAccessUtils.optionalResult(jdbc.queryForList("""
                 SELECT e.id FROM chore_completion_event e
                 WHERE e.occurrence_id = ? AND e.kind = 'COMPLETE'
@@ -218,6 +226,7 @@ public class CurrentHouseholdRepository {
         }
 
         boolean canUndo(Instant now) {
+            // the undo window closes exactly 24 hours after completion
             return canceledAt == null && completedAt != null
                     && now.isBefore(completedAt.toInstant().plus(Duration.ofHours(24)));
         }
@@ -225,6 +234,7 @@ public class CurrentHouseholdRepository {
         private String status(Instant now) {
             if (canceledAt != null) return "CANCELED";
             if (completedAt != null) return "COMPLETED";
+            // unassigned chores show up as unassigned even when their due date has passed
             if (assigneeId == null) return "UNASSIGNED";
             if (dueDate != null && dueDate.toInstant().isBefore(now)) return "OVERDUE";
             return "OPEN";
