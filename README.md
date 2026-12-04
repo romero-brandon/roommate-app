@@ -1,4 +1,4 @@
-# Roommate Household Management App
+# Chorely
 
 A web app for roommates to share chores and talk to each other. Create a household, invite your roommates, set up one-time or repeating chores that rotate between people automatically, and post updates on a shared message board.
 
