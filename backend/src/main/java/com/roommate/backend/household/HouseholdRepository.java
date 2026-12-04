@@ -75,6 +75,7 @@ public class HouseholdRepository {
                 """, MEMBER_VIEW, role, role, householdId, memberId);
     }
 
+    // Role in the household, null if not a current member
     public String findActiveRole(UUID householdId, UUID userId) {
         List<Map<String, Object>> rows = jdbc.queryForList("""
             SELECT user_role FROM household_member
@@ -87,6 +88,7 @@ public class HouseholdRepository {
         return (String)rows.get(0).get("user_role");
     }
 
+    // True even if they left before
     public boolean hasMembershipRow(UUID householdId, UUID userId) {
         Integer count = jdbc.queryForObject("""
             SELECT count(*) FROM household_member
@@ -122,6 +124,7 @@ public class HouseholdRepository {
             """, UUID.class, householdId, createdBy, codeHash, Timestamp.from(expiresAt));
     }
     
+    // Null if no invite matches, revoked/expired are worked out in the SQL
     public InvitationLookup findInvitationByHash(String codeHash) { 
         List<Map<String, Object>> rows = jdbc.queryForList("""
             SELECT household_id, (revoked_at IS NOT NULL) AS revoked, (expires_at < now()) AS expired
@@ -137,6 +140,7 @@ public class HouseholdRepository {
         return new InvitationLookup((UUID)row.get("household_id"), (Boolean)row.get("revoked"), (Boolean)row.get("expired"));
     }
 
+    // Returns 0 if it's missing, from another household, or already revoked
     public int revokeInvitation(UUID householdId, UUID invitationId) {
         return jdbc.update("""
             UPDATE app_invitation SET revoked_at = now()

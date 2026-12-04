@@ -38,8 +38,10 @@ public class AuthController {
         User user = accounts.authenticate(req.email(), req.password());
 
         HttpSession old = request.getSession(false);
-        if (old != null) old.invalidate(); // fresh session on every login
+        // Throw out any old session so it can't be reused (session fixation)
+        if (old != null) old.invalidate();
 
+        // Principal is just the user id, that's what @AuthenticationPrincipal UUID gives the other controllers
         var auth = new UsernamePasswordAuthenticationToken(user.getId(), null, List.of());
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(auth);
@@ -57,6 +59,7 @@ public class AuthController {
         SecurityContextHolder.clearContext();
     }
 
+    // Frontend calls this on page load to see if the session is still good
     @GetMapping("/me")
     public ApiResponse<UserView> me(@AuthenticationPrincipal UUID userId) {
         return ApiResponse.of(accounts.getProfile(userId));

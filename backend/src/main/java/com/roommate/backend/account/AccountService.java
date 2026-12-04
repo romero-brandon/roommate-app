@@ -18,6 +18,7 @@ public class AccountService {
         this.encoder = encoder;
     }
 
+    // Creates a new account, 422 if bad input and 409 if email/username is taken
     @Transactional 
     public UserView register(RegisterRequest req) {
         String username = "";
@@ -29,6 +30,7 @@ public class AccountService {
         }
 
         if (req.email() != null) { 
+            // Store emails lowercase so casing doesn't create duplicate accounts
             email = req.email().trim().toLowerCase();
         }
         
@@ -47,10 +49,12 @@ public class AccountService {
         if (users.existsByUsername(username))
             throw new ApiException(HttpStatus.CONFLICT, "Conflict", "That username is taken");
 
+        // Hash the password, never store the plain one
         User user = users.save(new User(username, email, encoder.encode(password)));
         return UserView.from(user);
     }
 
+    // Checks email + password, every failure gives the same error so emails can't be guessed
     @Transactional(readOnly = true)
     public User authenticate(String email, String password) {
         if (email == null || password == null) {

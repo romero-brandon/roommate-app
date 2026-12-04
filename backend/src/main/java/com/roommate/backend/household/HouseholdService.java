@@ -31,6 +31,7 @@ public class HouseholdService {
         this.households = households;
     }
 
+    // Owner makes an invite code, only the hash gets saved
     @Transactional
     public InvitationView createInvitation(ActorContext actor, UUID householdId) {
         if (users.findById(actor.userId()).isEmpty()) {
@@ -53,6 +54,7 @@ public class HouseholdService {
         return new InvitationView(invitationId, code, expiresAt);
     }
 
+    // Joins the household the code belongs to (404 bad code, 410 expired/revoked, 409 already in)
     @Transactional
     public HouseholdSummary joinHousehold(ActorContext actor, String code) {
         if (actor == null || actor.userId() == null) {
@@ -62,6 +64,7 @@ public class HouseholdService {
             throw invalid("Invite code is required");
         }
 
+        // Codes are stored hashed, so hash what they typed to look it up
         HouseholdRepository.InvitationLookup invite =
                 households.findInvitationByHash(hashInviteCode(code.strip()));
 
@@ -82,6 +85,7 @@ public class HouseholdService {
                     "You are already in this household");
         }
 
+        // They might have left before, so reuse the old row instead of adding a new one
         if (households.hasMembershipRow(householdId, userId)) {
             households.reactivateMember(householdId, userId);
         } else {
@@ -105,6 +109,7 @@ public class HouseholdService {
         }
     }
 
+    // Non members get 404 not 403 so we don't reveal the household exists
     private void requireOwner(UUID householdId, UUID userId) {
         String role = households.findActiveRole(householdId, userId);
         if (role == null) {

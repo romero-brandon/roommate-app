@@ -16,6 +16,7 @@ public class SecurityConfig {
         http
             .csrf(csrf -> csrf.disable()) // fine for the demo; revisit later
             .securityContext(sc -> sc.securityContextRepository(repo))
+            // Only these work logged out, everything else needs a session
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(
                     "/api/v1/health",
@@ -25,6 +26,7 @@ public class SecurityConfig {
                     "/error"
                 ).permitAll()
                 .anyRequest().authenticated())
+            // JSON 401 instead of a redirect so the React app can handle it
             .exceptionHandling(e -> e.authenticationEntryPoint((req, res, ex) -> {
                 res.setStatus(401);
                 res.setContentType("application/json");
